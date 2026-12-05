@@ -37,8 +37,9 @@ Der Scraper hat ein **Gedächtnis**. Bereits geprüfte Produkte und Verkäufer w
 ## 2. Was du brauchst
 
 - **Node.js ab Version 18** ([nodejs.org](https://nodejs.org), „LTS“ installieren). Weitere Programme oder Pakete sind nicht nötig.
-- **Oxylabs-Konto** (Web Scraper API) mit Benutzername und Passwort. Pflicht.
-- **Bright-Data-Token**: für Kontaktdaten. E-Mail-Adresse und Telefon kommen nur von dort. Ohne Token gibt es Leads mit Firma, Adresse und Sortiment, aber ohne E-Mail und Telefon. Lehnt Bright Data den Token ab oder ist das Guthaben leer, bleiben die gefundenen Leads offen, bis der Zugang wieder geht.
+- **Oxylabs-Konto**, Pflicht. Aktuelle Konten nutzen die **Web API**: im Dashboard unter „API Keys“ den Schlüssel kopieren und als `OXYLABS_API_KEY` eintragen. Ältere Konten mit der Web Scraper API tragen stattdessen Benutzername und Passwort des API-Nutzers ein (`OXYLABS_USER`, `OXYLABS_PASS`).
+- **Kontaktdaten:** Mit der Web API liefert schon das Amazon-Verkäuferprofil E-Mail, Telefon, USt-IdNr. und Handelsregister.
+- **Bright-Data-Token**: optional, nur noch für Verkäufer, deren Profil keine E-Mail zeigt (und für Konten mit der älteren API). E-Mail-Adresse und Telefon kommen sonst nur von dort. Ohne Token gibt es Leads mit Firma, Adresse und Sortiment, aber ohne E-Mail und Telefon. Lehnt Bright Data den Token ab oder ist das Guthaben leer, bleiben die gefundenen Leads offen, bis der Zugang wieder geht.
 - **Skael-API-Schlüssel**: für `anreicherung.mjs`. **Pflicht, wenn per E-Mail angeschrieben wird**, denn nur damit wird die Zustellbarkeit der Adressen geprüft. Dazu kommen Website und Geschäftsführung.
 
 **Zugangsdaten** kommen in die Datei `pfade/amazon/.env`. Die Vorlage ist `.env.example`: kopieren, als `.env` speichern und die Werte selbst eintragen. Alle Skripte lesen sie automatisch. Die `.env` wird nie weitergegeben. Schlüssel gehören nie in einen Chat, auch nicht in den mit der KI, und nicht in Screenshots.
@@ -53,7 +54,7 @@ Alternativ gehen auch Umgebungsvariablen im Terminal. Sie haben Vorrang vor der 
 
 | Dienst | Preis (Richtwert, beim Anbieter prüfen) | Wofür |
 |---|---|---|
-| Oxylabs | ca. **0,40–0,50 USD je 1.000 Abfragen** | alle Amazon-Seiten (Stufen 1–5) |
+| Oxylabs | ca. **0,45–0,50 USD je 1.000 Abfragen** (Web API: Starter 15 USD/Monat für 30.000, Basic 100 USD für 222.000) | alle Amazon-Seiten (Stufen 1–5) |
 | Bright Data | ca. **1,50 USD je 1.000 Datensätze** | Kontaktdaten, nur für fertige Leads |
 | Skael | **3 Credits je E-Mail-Prüfung**, dazu ca. **5–50 Credits je DACH-Lead** (ohne Firmen-E-Mail eher oben, Einzelfälle darüber) | E-Mail-Prüfung, Website, Geschäftsführung |
 
@@ -156,17 +157,19 @@ Für den Versand nur die Datei `…_bereinigt.csv` verwenden. Firmen in `…_ges
 - `leads_<KAMPAGNE>_<Datum_Zeit>.csv`: nur die neuen Leads dieses Laufs (für den Import in CRM, Clay usw.).
 - `report_<KAMPAGNE>.json`: Bericht mit Einstellungen, Funnel, Ausschlussgründen, Treffern und Leads je Kategorie, toten Listen, Länderverteilung, Verbrauch, Kosten und Abfragen je Lead.
 
-CSV-Spalten: Firma · Marke · Seller-ID · Storefront-URL · Verkäuferprofil-URL · Haupt-ASIN · Produkt-URL · Kategorie · Quelle · Land · Adresse · Produktpreis · Produktbilder · Bulletpoints · Beschreibungslänge · Produkte · Produkte gekappt · Produktfamilien · Portfolio-Bewertungen · Markenanteil % · Umsatz/Monat ca. EUR · Umsatzbasis · Bestseller-Rang · Umsatz Rang-Modell EUR · E-Mail · Telefon · Handelsregister · USt-IdNr · Rechtsform · Vertretungsberechtigt · Datenstand
+CSV-Spalten: Firma · Marke · Seller-ID · Storefront-URL · Verkäuferprofil-URL · Haupt-ASIN · Produkt-URL · Kategorie · Quelle · Land · Adresse · Produktpreis · Produktbilder · Bulletpoints · Beschreibungslänge · Produkte · Produkte gekappt · Produktfamilien · Portfolio-Bewertungen · Markenanteil % · Umsatz/Monat ca. EUR · Umsatz/Jahr ca. EUR · Umsatzbasis · Bestseller-Rang · Umsatz Rang-Modell EUR · Optimierungspotenzial (0-5) · Optimierungshinweise · Werbung gesehen · E-Mail · Telefon · Handelsregister · USt-IdNr · Rechtsform · Vertretungsberechtigt · Datenstand.
 
 Erklärungen zu einzelnen Spalten:
 
 - **Produkte gekappt = ja**: Das Sortiment ist größer als `MAX_KACHELN`. Gezählt wurden nur so viele Produkte. Produktfamilien, Bewertungen und Umsatz sind dann aus der Stichprobe hochgerechnet und eher zu niedrig.
-- **Markenanteil %**: Anteil der 12 Stichproben-Produktfamilien, die die Hauptmarke tragen. Platzhalter wie „Generic“ zählen als „keine Marke“.
+- **Markenanteil %**: Anteil der 12 Stichproben-Produktfamilien, die die Hauptmarke tragen. Platzhalter wie „Generic“ oder „Générique“ zählen als „keine Marke“, die Spalte „Marke“ bleibt dann leer.
 - **Umsatzbasis**: Es gibt vier Fälle.
   - `gemessen`: echte Amazon-Kaufzahlen („X+ gekauft“) × Preis.
   - `gemessen + geschätzt`: Produkte unter Amazons Anzeigeschwelle wurden mit `SCHAETZ_KAEUFER` Käufern im Monat angesetzt.
   - `geschätzt`: Es gibt keine einzige Kaufzahl.
   - `nicht messbar`: Es gibt weder Kaufzahlen noch Preise, der Umsatz bleibt leer. Mit `SORTIMENT=0` fehlt er immer.
+- **Optimierungspotenzial (0–5)**: Schwächen des Hauptprodukts, je ein Punkt für weniger als 7 Bilder, weniger als 5 Bulletpoints, kein erkannter A+-Content, kein Video, Titel unter 80 Zeichen. Die Spalte **Optimierungshinweise** nennt sie. Grundlage ist nur das Hauptprodukt, nicht das ganze Sortiment.
+- **Werbung gesehen**: „ja“, wenn ein Produkt des Verkäufers in den abgerufenen Listen als Sponsored-Anzeige auftauchte. Leer heißt nur „nicht gesehen“, nicht „wirbt nicht“: Kategorielisten zeigen kaum Anzeigen.
 - **Umsatz Rang-Modell**: eine zweite Schätzung aus dem Bestseller-Rang. Die Kurve kalibriert sich selbst aus den gesammelten Daten und bleibt leer, solange zu wenige brauchbare Messpunkte vorliegen. Sie filtert nie.
 
 **Excel:** Die Datei per Doppelklick zu öffnen funktioniert. Sicherer für Telefonnummern ist aber „Daten → Aus Text/CSV“ mit Trennzeichen Semikolon und den Spalten Telefon und Handelsregister als *Text*. Sonst kann Excel führende Nullen oder das „+“ entfernen.
@@ -179,7 +182,9 @@ Einstellungen werden vor den Befehl geschrieben (`NAME=Wert NAME2=Wert node …`
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `OXYLABS_USER` / `OXYLABS_PASS` | – (Pflicht) | Oxylabs-Zugang. Alternativ `OXYLABS_USERNAME` / `OXYLABS_PASSWORD` |
+| `OXYLABS_API_KEY` | – (Pflicht bei aktuellen Konten) | Schlüssel der Oxylabs Web API. Ist er gesetzt, wird die Web API genutzt |
+| `OXYLABS_USER` / `OXYLABS_PASS` | – | nur ältere Konten (Web Scraper API) statt des Schlüssels. Alternativ `OXYLABS_USERNAME` / `OXYLABS_PASSWORD` |
+| `OXYLABS_WEBAPI_URL` | `https://webapi.oxylabs.io` | nur für Tests |
 | `BRIGHTDATA_TOKEN` | leer | Bright-Data-Token für Kontaktdaten. Alternativ `BRIGHTDATA_API_KEY` |
 | `OXYLABS_URL` | `https://realtime.oxylabs.io/v1/queries` | nur für Tests (z. B. mit einem lokalen Test-Server) |
 | `BRIGHTDATA_URL` | `https://api.brightdata.com` | nur für Tests |
@@ -207,7 +212,8 @@ Einstellungen werden vor den Befehl geschrieben (`NAME=Wert NAME2=Wert node …`
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `NEU_SEITEN` | `75` | höchstens so viele Seiten der Neuheiten-Liste je Kategorie. Abgerufen wird nur, was für `ZIEL` nötig ist (`0` = Hauptkategorien aus) |
+| `SORTIERUNG` | `neu` | Reihenfolge der Kategorielisten: `neu` (neueste Produkte, findet kleine und junge Händler), `bestseller` (meistverkaufte zuerst, findet etablierte Marken), `relevanz`, `bewertung` |
+| `NEU_SEITEN` | `75` | höchstens so viele Seiten der Kategorieliste je Kategorie (Name aus Gewohnheit, gilt für jede `SORTIERUNG`). Abgerufen wird nur, was für `ZIEL` nötig ist (`0` = Hauptkategorien aus) |
 | `KATEGORIEN` | leer = alle aktiven | nur Kategorien, deren Name einen dieser Teile enthält, z. B. `KATEGORIEN=Küche,Garten,Sport`. Trifft ein Teil keine Kategorie, bricht der Start mit einer Liste der gültigen Namen ab |
 | `KAT_LIMIT` | `0` = alle | nur die ersten N Kategorien aus `kategorien.json` |
 | `SUB_SEITEN` | `0` = aus | Seiten je Unterkategorie aus `subkategorien.json` (siehe Ernter) |
@@ -225,6 +231,9 @@ Einstellungen werden vor den Befehl geschrieben (`NAME=Wert NAME2=Wert node …`
 | `PORTFOLIO_MAX_BEWERTUNGEN` | `0` | Verkäufer mit mehr Bewertungen im ganzen Sortiment raus. Bricht früh ab, sobald die Grenze sicher überschritten ist |
 | `MAX_PRODUKTE` | `0` | Verkäufer mit mehr Produkten raus. Bricht früh ab, sobald die Grenze überschritten ist |
 | `MIN_MARKENANTEIL` | `0` | Anteil der Hauptmarke an den Stichproben-Produktfamilien als Zahl zwischen 0 und 1, z. B. `0.7` = mindestens 70 % (Händler, die vor allem eine eigene Marke verkaufen). Haben weniger als 3 Familien eine echte Marke, ist der Anteil nicht bestimmbar (`markenanteil_unklar`), und der Verkäufer fliegt raus |
+| `UMSATZ_MIN` | `0` | **Umsatzband**: Verkäufer raus, deren geschätzter Umsatz unter diesem Wert in EUR/Monat liegt (1 Mio. €/Jahr ≈ `83333`). Ist `UMSATZ_MIN` gesetzt, gelten Unter- und Obergrenze für die Gesamtschätzung, und die Schätzung muss echte Kaufzahlen enthalten (sonst `umsatz_nicht_messbar`). Klar unpassende Verkäufer fliegen schon nach der ersten Sortimentsseite raus, sehr große schon in der Suche (spart die teure Sortimentsprüfung) |
+| `UMSATZ_FRUEH_FAKTOR` | `2` | Sicherheitsabstand dieser frühen Entscheidungen: früh raus nur, wer über dem Doppelten der Obergrenze bzw. unter der Hälfte der Untergrenze liegt |
+| `MIN_POTENZIAL` | `0` = aus | Verkäufer raus, deren Hauptprodukt weniger Schwächen hat (0–5, siehe Spalte Optimierungspotenzial). Wird vor dem Verkäuferprofil geprüft und kostet nichts |
 | `UMSATZ_MAX` | `0` | Verkäufer raus, deren **gemessener** Umsatz über diesem Wert in EUR/Monat liegt. Gemessen heißt: Mindestens 2 Stichproben-Familien zeigen echte Kaufzahlen („X+ gekauft“), daraus wird auf alle Familien hochgerechnet. Geschätzte Umsätze filtern nie |
 | `FIRMEN_AUSSCHLUSS` | leer | Firmennamen mit diesen Wortteilen raus, z. B. `FIRMEN_AUSSCHLUSS=verlag,publishing`. Wird vor und nach den Kontaktdaten geprüft |
 
@@ -248,7 +257,7 @@ Amazon selbst wird immer ausgeschlossen. Filter wirken auch auf das Gedächtnis:
 | `MIN_TREFFER` | `2` | eine Unterkategorie muss mindestens so oft vorkommen |
 | `MIN_SUBS` | `40` | unter so vielen Unterkategorien wird `subkategorien.json` nicht geschrieben |
 | `RATE` / `CONC` | `30` / `25` | Tempo und Parallelität des Ernters |
-| `OXYLABS_USER` / `OXYLABS_PASS` / `OXYLABS_URL` | wie oben | Zugang |
+| `OXYLABS_API_KEY` bzw. `OXYLABS_USER` / `OXYLABS_PASS` | wie oben | Zugang |
 
 ### Anreicherung (`anreicherung.mjs`)
 
@@ -261,6 +270,7 @@ Amazon selbst wird immer ausgeschlossen. Filter wirken auch auf das Gedächtnis:
 | `SKAEL_WORKER` | `12` | parallel bearbeitete Leads |
 | `EMAIL_PRUEFUNG` | `1` | `0` = E-Mail-Adressen nicht prüfen. Der Status bleibt dann `Not Run` |
 | `SKAEL_AGENT` | `1` | `0` = KI-Recherche (teuerste Phase) aus |
+| `SKAEL_AGENT_MODELL` | `openai/gpt-4.1-mini` | Modell der KI-Recherche. Skael lehnt Google-/Gemini-Modelle ab. Ohne Modell nimmt Skael ein teures Standardmodell (gemessen: rund 600 Credits für einen einzigen Lead) |
 | `ANREICHERUNG_LAENDER` | `DE,AT,CH` | Website, Impressum und Geschäftsführung nur für Leads aus diesen Ländern (Impressumspflicht). `alle` = alle Länder. Die E-Mail-Prüfung läuft unabhängig davon für alle Länder |
 | `ERNEUT_VERSUCHEN` | `0` | `1` = Adressen und Leads, die nach 3 Starts ohne Ergebnis aufgegeben wurden, noch einmal versuchen |
 | `SKAEL_MAX_CREDITS` | `0` = kein Deckel | Deckel für alle Starts dieser Kampagne zusammen (geschätzter Verbrauch). Stoppt sauber, ein Neustart mit höherem Deckel setzt fort |

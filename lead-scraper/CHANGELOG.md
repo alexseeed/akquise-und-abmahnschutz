@@ -2,6 +2,27 @@
 
 Neueste Einträge oben. Ein Eintrag je Änderung an Wissen, Pfaden oder Werkzeugen: Datum, was sich geändert hat und warum. So sieht jede KI und jeder Mensch, welcher Stand gilt und was neu ist.
 
+## 2026-12-05 (Amazon: Platzhalter-Marken)
+
+- **Händler ohne eigene Marke werden wieder erkannt.** Anlass: Testlauf; Platzhalter mit Akzent wie „Générique“ oder „Genérico“ galten als echte Marke. Ein Händler mit lauter No-Name-Ware kam so mit 100 % Markenanteil durch `MIN_MARKENANTEIL`. Was sich ändert:
+  - Platzhalter werden ohne Akzente geprüft, die Liste umfasst jetzt auch „Générique“, „Genérico“, „Generiek“, „Sans marque“, „Sin marca“, „Senza marca“, „Unbranded“ und „No Name“.
+  - Die Spalte „Marke“ bleibt bei Platzhaltern leer, auch für bereits gespeicherte Produkte.
+
+## 2026-12-04 (Amazon: Web API, Umsatzband, Updates)
+
+- **Amazon-Pfad für aktuelle Oxylabs-Konten.** Anlass: Neue Oxylabs-Konten haben keinen API-Benutzer mehr, sondern einen Schlüssel (Web API). Was sich ändert:
+  - `OXYLABS_API_KEY` in der `.env` (Dashboard → „API Keys“). Ältere Konten mit `OXYLABS_USER`/`OXYLABS_PASS` laufen unverändert weiter (`pfade/amazon/oxylabs.mjs`).
+  - Mit der Web API liefert das Verkäuferprofil E-Mail, Telefon, USt-IdNr. und Handelsregister. Bright Data ist nur noch für Verkäufer ohne E-Mail im Profil nötig.
+  - Klare Meldungen bei abgelehntem Schlüssel (401) und fehlendem Tarif (402/403) statt Endloswiederholung.
+- **Neue Filter für etablierte Marken.** Anlass: Zielgruppen, die nach Umsatzgröße und Markenstärke suchen. Was sich ändert:
+  - `UMSATZ_MIN`/`UMSATZ_MAX` (EUR je Monat) als Umsatzband. Klar außerhalb liegende Händler fallen schon an der Listenkachel bzw. der ersten Storefront-Seite raus (`UMSATZ_FRUEH_FAKTOR`, Standard 2), bevor das Sortiment teuer geprüft wird.
+  - `SORTIERUNG=bestseller` (auch `relevanz`, `bewertung`): sucht in den meistverkauften Produkten statt in den Neuheiten.
+  - `MIN_POTENZIAL` und neue Spalten „Umsatz/Jahr ca. EUR“, „Optimierungspotenzial (0-5)“, „Optimierungshinweise“, „Werbung gesehen“: Schwächen des Hauptprodukts (Bilder, Bulletpoints, A+-Content, Video, Titel).
+  - Titel zählt mit Untertitel; die Marke erscheint ohne Vorsatz „Marke:“.
+  - Je Welle höchstens 100 Verkäuferprofile. Bei niedriger Trefferquote rief der Lauf vorher tausende Profile auf einmal ab.
+- **Skael-Recherche günstiger.** `anreicherung.mjs` setzt das Modell fest (`SKAEL_AGENT_MODELL`, Standard `openai/gpt-4.1-mini`, höchstens 5 Schritte). Ohne Modell nahm Skael ein Standardmodell, das rund 600 Credits für einen Lead verbrauchte.
+- **Updates vor jedem größeren Lauf.** Neu: `werkzeuge/update.py` und `VERSION`. Vor jedem Testlauf und Großlauf prüft die KI, ob es eine neue Version gibt, und holt sie (`SKILL.md`, Abschnitt „Updates“). `.env`, `arbeit/`, `auftraege/`, `data/` und `exports/` bleiben dabei unverändert, ersetzte Dateien werden gesichert.
+
 ## 2026-12-05
 
 - **Fehlt Python 3.10 oder neuer: Claude bietet die Installation an.** Anlass: Kunden ohne Terminal sahen `brew install`-Hinweise, doch Homebrew fehlt auf neuen Macs. Was sich ändert: Die Hinweise in beiden CLIs, `scraper.sh` und der E-Commerce-Anleitung nennen den Installer von https://www.python.org/downloads/ (macOS: durchklicken, danach `Install Certificates.command`; Windows: „Python install manager“, Befehle mit `py -m …`); die Wurzel-`CLAUDE.md` sagt, es nach Zustimmung selbst zu erledigen.

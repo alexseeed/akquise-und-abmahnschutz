@@ -58,6 +58,9 @@ const CSV_OUT = `${STAMM}_angereichert.csv`, STATE_F = `anreicherung_${KAMPAGNE}
 const WORKER = num("SKAEL_WORKER", 12, 1);
 const flag01 = (k, def) => { const v = String(env[k] ?? "").trim(); if (!v) return def; if (v === "0" || v === "1") return v === "1"; fail(`${k}=${v} ist ungültig (erlaubt: 0 oder 1).`); };
 const MIT_AGENT = flag01("SKAEL_AGENT", true);
+// model of the research agent. Skael rejects Google/Gemini models; without a model it uses an expensive default
+// (measured: ~600 credits for one lead). openai/gpt-4.1-mini is the cheap model Skael recommends for simple lookups.
+const AGENT_MODELL = String(env.SKAEL_AGENT_MODELL || "openai/gpt-4.1-mini").trim();
 const MAIL_PRUEFEN = flag01("EMAIL_PRUEFUNG", true);
 const ERNEUT = flag01("ERNEUT_VERSUCHEN", false);         // reopen leads and addresses that ran out of their 3 attempts         // deliverability check of every lead e-mail (3 credits each)
 const RATE = num("SKAEL_RATE", 5, 1), MAX_WARTEN_S = num("SKAEL_MAX_WARTEZEIT", 600, 30);
@@ -340,8 +343,8 @@ async function bearbeite(lead, E) {
           system_prompt: "Du recherchierst die offizielle Website von Unternehmen. Nenne nur eine Website, die nachweislich zu genau dieser Firma gehört. Keine Marktplätze, Verzeichnisse oder Social-Media-Profile. Wenn du keine findest, gib einen leeren Text zurück.",
           user_prompt: `Finde die offizielle Firmenwebsite des Amazon-Händlers "${firma}"${marke ? ` (Marke: "${marke}")` : ""}${stadt ? ` mit Sitz in ${stadt}` : ""}${g(lead, "land") ? ` (Land: ${g(lead, "land")})` : ""}. Händler treten teils unter ihrer Marke statt unter dem Firmennamen auf.`,
           schema: { type: "object", properties: { website: { type: "string", description: "Root-Domain der offiziellen Firmenwebsite, leer wenn nicht gefunden" },
-            impressum_url: { type: "string", description: "URL der Impressum-Seite, leer wenn nicht gefunden" } }, required: ["website"] },
-          max_steps: 8, model: "google/gemini-2.5-flash" }, 10);
+            impressum_url: { type: "string", description: "URL der Impressum-Seite, leer wenn nicht gefunden" } }, required: ["website", "impressum_url"] },
+          max_steps: 5, model: AGENT_MODELL }, 10);
         agentFehl = 0; E.agent = (a?.website && host(a.website)) || null;
       } catch (e) {
         // optional step: an error never blocks the lead. After 5 errors in a row it is switched off for the rest of this run.

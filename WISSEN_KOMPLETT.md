@@ -453,8 +453,8 @@ Sonderfall: Für **jede eigene Firmenliste** mit Firmenname lassen sich mit `anr
 | Was | Pflicht? | Wofür |
 |---|---|---|
 | **Node.js ab Version 18** | ja | führt die Skripte aus, sonst nichts zu installieren |
-| **Oxylabs-Konto** (Web Scraper API) | ja | ruft alle Amazon-Seiten ab. Kein eigenes Amazon-Konto nötig |
-| **Bright Data** (Token) | ja, wenn per E-Mail oder Telefon angesprochen wird | Kontaktdaten der fertigen Leads: E-Mail, Telefon, Handelsregister, USt-IdNr., vertretungsberechtigte Person |
+| **Oxylabs-Konto** (Web API mit Schlüssel, bei älteren Konten Web Scraper API mit Benutzer und Passwort) | ja | ruft alle Amazon-Seiten ab. Mit der Web API liefert das Verkäuferprofil auch E-Mail, Telefon, USt-IdNr. und Handelsregister. Kein eigenes Amazon-Konto nötig |
+| **Bright Data** (Token) | nur noch für Verkäufer, deren Profil keine E-Mail zeigt, und bei älteren Oxylabs-Konten | Kontaktdaten der fertigen Leads: E-Mail, Telefon, Handelsregister, USt-IdNr., vertretungsberechtigte Person |
 | **Skael** (API-Schlüssel) | ja, wenn per E-Mail angeschrieben wird | prüft die Zustellbarkeit jeder E-Mail-Adresse (alle Länder); dazu Website, Impressum, Geschäftsführung, Anrede (nur Firmen in DE/AT/CH) |
 
 Die Zugänge stehen in `pfade/amazon/.env`, eingetragen vom Nutzer selbst. Die KI prüft sie mit `--pruefen` (eine einzige Testabfrage).
@@ -1318,7 +1318,7 @@ Abmahnung als PDF in Claude legen: *„Ich habe diese Abmahnung wegen einer Werb
 | Pfad | Pflicht | Optional |
 |---|---|---|
 | **Google Maps** | Python ≥ 3.10; **Skael** (`SKAEL_API_KEY`, beginnt mit `eak_`); **OpenAI** (`OPENAI_API_KEY`, beginnt mit `sk-`, **Guthaben vorher aufladen**) für die KI-Schritte (Standard) | Skael-KI wahlweise (`LLM_PROVIDER=skael`, Schlüssel braucht `llm:invoke`); Findymail (`FINDYMAIL_API_KEY`) als zweiter E-Mail-Finder |
-| **Amazon** | Node.js ≥ 18; **Oxylabs** Web Scraper API (`OXYLABS_USER` / `OXYLABS_PASS`, API-Nutzer, nicht der Dashboard-Login); Python 3 nur für den Sperrlisten-Abgleich; bei E-Mail-Versand zusätzlich **Skael** (`SKAEL_API_KEY`) für die E-Mail-Prüfung | **Bright Data** (`BRIGHTDATA_TOKEN`) für E-Mail, Telefon, Register; Skael auch für Website, Geschäftsführung, Anrede (DE/AT/CH) |
+| **Amazon** | Node.js ≥ 18; **Oxylabs** (aktuelle Konten: Web API, Schlüssel `OXYLABS_API_KEY` aus dem Dashboard unter „API Keys“; ältere Konten: Web Scraper API mit `OXYLABS_USER` / `OXYLABS_PASS` des API-Nutzers, nicht dem Dashboard-Login); Python 3 nur für den Sperrlisten-Abgleich; bei E-Mail-Versand zusätzlich **Skael** (`SKAEL_API_KEY`) für die E-Mail-Prüfung | **Bright Data** (`BRIGHTDATA_TOKEN`) für E-Mail, Telefon, Register; Skael auch für Website, Geschäftsführung, Anrede (DE/AT/CH) |
 | **Recruiting** (Firmen-Website) | wie Google Maps: Python ≥ 3.10, **Skael** (auch für die KI-Schritte) | wie Google Maps |
 | **Stellensuche** (Jobportale) | Python ≥ 3.10, **Skael** (auch für die KI-Schritte); „nur Stellenliste“ braucht gar keine KI | wie Google Maps |
 | **E-Commerce** | Shop-Liste als CSV; Python ≥ 3.10; **Skael** und **OpenAI** wie Google Maps | Findymail |
@@ -1380,7 +1380,7 @@ Das Scraper-Programm bucht die **echten Skael-Credits** jedes fertigen Auftrags 
 ### Amazon
 
 ```
-Kosten ≈ Oxylabs-Abfragen × ~0,45 USD/1.000  +  Leads × Bright Data ~1,50 USD/1.000
+Kosten ≈ Oxylabs-Abfragen × ~0,45–0,50 USD/1.000  +  Leads ohne E-Mail im Verkäuferprofil × Bright Data ~1,50 USD/1.000
        + Adressen × Skael 3 Credits (E-Mail-Prüfung)  +  DACH-Leads × Skael ~5–50 Credits (Website, Geschäftsführung)
 Oxylabs-Abfragen ≈ ZIEL × Abfragen je Lead   (ohne Filter ~15–30, mit LAENDER=DE,AT,CH ~150–250)
 ```
