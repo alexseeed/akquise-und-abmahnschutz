@@ -420,8 +420,8 @@ class OpenAIClient:
     """Chat Completions mit optionalem JSON-Schema (Structured Outputs).
 
     Zwei Anbieter mit derselben Schnittstelle:
-      * skael (Standard): {SKAEL_BASE_URL}/api/v1/chat/completions mit SKAEL_API_KEY
-      * openai: OPENAI_BASE_URL mit OPENAI_API_KEY (+ OPENAI_API_KEY_FALLBACK)
+      * openai (Standard): OPENAI_BASE_URL mit OPENAI_API_KEY (+ OPENAI_API_KEY_FALLBACK)
+      * skael: {SKAEL_BASE_URL}/api/v1/chat/completions mit SKAEL_API_KEY
     Websuche (`web_search=True`) gibt es nur bei OpenAI und erzwingt diesen Anbieter.
     """
 
@@ -431,7 +431,7 @@ class OpenAIClient:
 
     def __init__(self, api_key: str | None = None, provider: str | None = None):
         self._eigener_key = api_key
-        self.provider = (provider or CONFIG.llm_provider or "skael").lower()
+        self.provider = (provider or CONFIG.llm_provider or "openai").lower()
         if self.provider == "skael":
             self.base = CONFIG.skael_base_url.rstrip("/") + "/api/v1"
             self.limiter = RateLimiter(CONFIG.skael_rate_limit_per_sec)
@@ -531,8 +531,9 @@ class OpenAIClient:
                     return _json_aus_text(content)
                 return content
             if status == 403 and self.provider == "skael":
-                raise ApiError("Skael-KI: Schlüssel ohne Fähigkeit llm:invoke — bei Skael freischalten lassen "
-                               "(SKAEL_LLM_API_KEY) oder LLM_PROVIDER=openai setzen", status, data)
+                raise ApiError("Skael-KI: Schlüssel ohne Fähigkeit llm:invoke — im Skael-Dashboard "
+                               "(https://api.skael.de/organization/api-keys) beim Schlüssel einschalten "
+                               "(Organisations-Admin) oder LLM_PROVIDER=openai setzen", status, data)
             if status == 429 and self._auf_ersatz_wechseln(status, data, attempt >= CONFIG.max_retries,
                                                            headers["Authorization"][7:]):
                 return self.complete(prompt, model=model, json_schema=json_schema, schema_name=schema_name,

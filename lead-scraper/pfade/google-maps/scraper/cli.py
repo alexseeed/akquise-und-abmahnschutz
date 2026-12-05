@@ -58,8 +58,8 @@ def _kosten_erfassen(conn) -> None:
 
 
 def _llm_schluessel_pruefen(stufen_mit_ki: bool) -> None:
-    """Skael ist die Standard-KI — ein OpenAI-Schlüssel ist nur für LLM_PROVIDER=openai bzw.
-    DOMAINSUCHE=openai nötig (vorher verlangte `run` ihn immer)."""
+    """OpenAI ist die Standard-KI — `run` verlangt dafür einen OpenAI-Schlüssel,
+    außer die KI läuft ausdrücklich über Skael (LLM_PROVIDER=skael, DOMAINSUCHE nicht openai)."""
     if not stufen_mit_ki:
         return
     if CONFIG.llm_provider == "openai" or CONFIG.domainsuche == "openai":
