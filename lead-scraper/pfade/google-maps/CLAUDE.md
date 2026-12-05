@@ -164,8 +164,9 @@ python3 -m unittest discover -s tests -v                # Offline-Tests aller Ka
 sqlite3 kampagnen/<name>/data/leads.db "SELECT endpoint, aufrufe, credits FROM kosten ORDER BY credits DESC;"
 ```
 
-`run` verlangt einen `OPENAI_API_KEY` nur, wenn `LLM_PROVIDER=openai` oder `DOMAINSUCHE=openai`
-gesetzt ist; Standard ist die KI über Skael.
+`run` verlangt einen `OPENAI_API_KEY` für die KI-Stufen — Standard ist die KI über OpenAI.
+Nur bei `LLM_PROVIDER=skael` (und `DOMAINSUCHE` ungleich `openai`) läuft die KI über Skael;
+der Skael-Schlüssel braucht dafür `llm:invoke`.
 
 Läufe sind **fortsetzbar**: nach Abbruch denselben `run`-Befehl erneut aufrufen, erledigte Zeilen
 werden übersprungen.
@@ -333,7 +334,7 @@ python3 -m scraper run --stage 3c
 | `scraper/export.py` | CSV-Export (Semikolon + BOM, Excel-tauglich), sortiert Sperrlisten-Treffer in Liste 5 |
 | `scraper/sperrliste.py` | lädt die Community-Sperrliste (Abmahner-Domains), Abgleich inkl. Subdomains |
 | `scraper/config.py` (Kampagnen) | `.env` + `kampagnen/<name>/kampagne.env`, Prompt-Suche Kampagne → Standard |
-| KI-Anbieter | `LLM_PROVIDER=skael` (Standard, `/api/v1/chat/completions`, Schlüssel braucht `llm:invoke`) oder `openai` (mit `OPENAI_API_KEY_FALLBACK`) |
+| KI-Anbieter | `LLM_PROVIDER=openai` (Standard, mit `OPENAI_API_KEY_FALLBACK`) oder `skael` (`/api/v1/chat/completions`, Schlüssel braucht `llm:invoke`) |
 | Domainsuche | `DOMAINSUCHE=aus` (Standard) · `skael` (`find_domain`, Impressum-geprüft) · `openai` (Websuche) |
 | `scraper/blockliste.py` | eigene, private Blockliste (bereits kontaktierte Firmen) – greift in Stufe 3b und beim Export |
 | `scraper/cli.py` | Kommandozeile |
@@ -390,7 +391,7 @@ Nach jeder Änderung `python3 -m unittest discover -s tests -v` laufen lassen.
 | Community-Sperrliste | Der Export lädt sie immer und sortiert Treffer in `5_gesperrt_sperrliste_….csv`. Diese Firmen **nie** anschreiben, auch nicht über einen anderen Kanal oder eine andere Adresse. Ist die Liste nicht ladbar, bricht der Export ab (`SPERRLISTE_PFLICHT`) — nicht einfach abschalten, sondern Ursache klären |
 | Eigene Blockliste | Alt-Leads aus früheren Kampagnen per `blockliste-import` in `data/blockliste.txt` aufnehmen, **nie** in die Community-Sperrliste melden (die ist nur für Abmahner). Domains werden gesperrt, Freemail-Adressen nur einzeln. Treffer: `dedupe_status='dropped_blocked'` bzw. Liste 5 |
 | Asynchrone Skael-Aufträge | Ergebnis immer über `GET /api/enrichments/{id}` abholen. Ein laufender Auftrag antwortet mit 200 und `status=processing` |
-| Skael-KI-Zugang | Ohne `llm:invoke` am Schlüssel scheitert jeder KI-Schritt mit 403. `doctor` zeigt das. Übergangsweise `LLM_PROVIDER=openai` |
+| Skael-KI-Zugang | Ohne `llm:invoke` am Schlüssel scheitert jeder KI-Schritt mit 403. `doctor` zeigt das. Standard ist `LLM_PROVIDER=openai` |
 | Stellensuche „nur Stellen“ | Ohne Website kein Sperrlisten-Abgleich und keine Kontaktdaten — diese Liste ist **nicht versandfertig** |
 | `doctor` vor `init` | prüft dann die Google-Maps-Prompts; bei Recruiting und Stellensuche erst nach `init` bzw. `stellensuche` laufen lassen |
 | Query-String vs. Body | `maps_search` und `icp_checker` erwarten ihre Parameter als **Query-String**, die übrigen Endpunkte im Body |

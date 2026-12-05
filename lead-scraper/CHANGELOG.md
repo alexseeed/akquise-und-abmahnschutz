@@ -2,6 +2,15 @@
 
 Neueste Einträge oben. Ein Eintrag je Änderung an Wissen, Pfaden oder Werkzeugen: Datum, was sich geändert hat und warum. So sieht jede KI und jeder Mensch, welcher Stand gilt und was neu ist.
 
+## 2026-12-05
+
+- **KI wieder standardmäßig über OpenAI.** Anlass: Seit dem 10.11. galt `LLM_PROVIDER=skael` als Standard, doch normale Skael-Schlüssel dürfen die Chat-API nicht nutzen (403 ohne `llm:invoke`) — neue Nutzer und alte `.env`-Dateien ohne `LLM_PROVIDER` scheiterten bei jedem KI-Schritt. Was sich ändert:
+  - Ohne `LLM_PROVIDER` (oder leer) gilt `openai`; `LLM_PROVIDER=skael` bleibt als ausdrückliche Wahl.
+  - `.env.example`: Pflicht-Block mit `SKAEL_API_KEY`, `OPENAI_API_KEY` und `LLM_PROVIDER=openai`.
+  - Die 403-Meldung nennt das Skael-Dashboard zum Freischalten und `LLM_PROVIDER=openai` als Ausweg.
+  - Doku, Wissensdateien und `WISSEN_KOMPLETT.md` auf den neuen Standard gezogen.
+  - Wer seit dem 10.11. aktualisiert hat und bei `doctor` unter „KI“ einen Fehler sieht: in der `.env` `LLM_PROVIDER=openai` und `OPENAI_API_KEY` eintragen.
+
 ## 2026-11-14 (ohne Terminal)
 
 - **Kunden arbeiten nie im Terminal.** Anlass: Alle Kunden nutzen Claude Code oder Codex. Was sich ändert:

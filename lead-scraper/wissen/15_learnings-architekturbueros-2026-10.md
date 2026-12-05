@@ -121,4 +121,4 @@ Messung über den Kontostand vor und nach jedem Schritt (Bamberg + Passau, 62 fe
   - Clay sucht Domains mit Claygent (gpt-4o-mini bzw. gemini-2.5-flash-lite) und rechnet über Clay-Credits ab.
   - Clay erzeugt den Einstiegssatz mit gpt-4o-mini in einem einzigen Aufruf.
 - Telefon- und LinkedIn-Anreicherung sind in Clay eingebaut, aber abgeschaltet.
-- **Vorgabe für das Paket:** Alle KI-Schritte und die Domainsuche laufen standardmäßig über Skael, weil die Rate-Limits einzelner ChatGPT-Konten oft nicht reichen. OpenAI bleibt als optionaler Schalter.
+- **Vorgabe für das Paket (seit 05.12.2026):** Alle KI-Schritte laufen standardmäßig über OpenAI; Skael-KI bleibt als ausdrückliche Wahl (`LLM_PROVIDER=skael`), weil normale Skael-Schlüssel die Chat-API nicht nutzen dürfen (Fähigkeit `llm:invoke`, nur Organisations-Admins). Die Domainsuche für Firmen ohne Website ist aus.

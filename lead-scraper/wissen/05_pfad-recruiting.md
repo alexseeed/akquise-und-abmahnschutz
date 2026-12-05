@@ -67,7 +67,7 @@ Einzige Quelle für offene Stellen ist hier die **Website der Firma**. Stellen a
 | **Opener** | Jobtitel normalisieren, dann ein Satz: „ich habe gesehen, dass Sie gerade jemanden als [Rolle] suchen, der [1–2 echte Anforderungen] mitbringt.“ Ohne echte Anforderungen endet der Satz nach „suchen.“ – keine Floskeln | KI |
 | Versandfertig | E-Mail **und** Jobtitel **und** Opener (RC) bzw. E-Mail und Satz zur Website (NK) | – |
 
-Die KI läuft standardmäßig über Skael (`LLM_PROVIDER=skael`), wahlweise über OpenAI.
+Die KI läuft standardmäßig über OpenAI, wahlweise über Skael (`LLM_PROVIDER=skael`; der Schlüssel braucht `llm:invoke`).
 
 ## Was die Prompts können müssen
 
