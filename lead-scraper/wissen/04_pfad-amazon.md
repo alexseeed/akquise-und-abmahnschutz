@@ -21,8 +21,8 @@ Sonderfall: Für **jede eigene Firmenliste** mit Firmenname lassen sich mit `anr
 | Was | Pflicht? | Wofür |
 |---|---|---|
 | **Node.js ab Version 18** | ja | führt die Skripte aus, sonst nichts zu installieren |
-| **Oxylabs-Konto** (Web Scraper API) | ja | ruft alle Amazon-Seiten ab. Kein eigenes Amazon-Konto nötig |
-| **Bright Data** (Token) | ja, wenn per E-Mail oder Telefon angesprochen wird | Kontaktdaten der fertigen Leads: E-Mail, Telefon, Handelsregister, USt-IdNr., vertretungsberechtigte Person |
+| **Oxylabs-Konto** (Web API mit Schlüssel, bei älteren Konten Web Scraper API mit Benutzer und Passwort) | ja | ruft alle Amazon-Seiten ab. Mit der Web API liefert das Verkäuferprofil auch E-Mail, Telefon, USt-IdNr. und Handelsregister. Kein eigenes Amazon-Konto nötig |
+| **Bright Data** (Token) | nur noch für Verkäufer, deren Profil keine E-Mail zeigt, und bei älteren Oxylabs-Konten | Kontaktdaten der fertigen Leads: E-Mail, Telefon, Handelsregister, USt-IdNr., vertretungsberechtigte Person |
 | **Skael** (API-Schlüssel) | ja, wenn per E-Mail angeschrieben wird | prüft die Zustellbarkeit jeder E-Mail-Adresse (alle Länder); dazu Website, Impressum, Geschäftsführung, Anrede (nur Firmen in DE/AT/CH) |
 
 Die Zugänge stehen in `pfade/amazon/.env`, eingetragen vom Nutzer selbst. Die KI prüft sie mit `--pruefen` (eine einzige Testabfrage).

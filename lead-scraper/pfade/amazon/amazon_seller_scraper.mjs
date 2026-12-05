@@ -7,18 +7,18 @@
  * every filter is OFF by default (0 or empty = off) and can be switched on via env.
  *
  * Pipeline (resumable, progress in state_<KAMPAGNE>.json):
- *   1 Discovery      category "new arrivals" lists (+ optional subcategories / keywords),
+ *   1 Discovery      category lists sorted by SORTIERUNG (new arrivals by default, or best sellers) + optional subcategories / keywords,
  *                    dead lists (0 results on the first page) are detected and skipped
  *   2 Product pages  buy-box seller of every new ASIN (Amazon itself is never a lead)
- *   3 Seller profile company name, address, country
+ *   3 Seller profile company name, address, country; with the Oxylabs Web API also e-mail, phone, VAT id, register
  *   4 Portfolio      storefront size + sample of 12 product pages: families, brand share, revenue
  *   5 Final check    seller still holds the buy box of its main product (ENDKONTROLLE=0 skips it)
- *   6 Contacts       Bright Data (optional): e-mail, phone, register, VAT id, legal form, managing director
+ *   6 Contacts       Bright Data (optional), only for sellers whose profile showed no e-mail
  *   7 Export         master CSV (append only) + batch CSV of this run + JSON report
  *
  * Stages 1-4 run in demand-driven waves: each stage only produces what the next one still needs for ZIEL.
  *
- * Mechanics: Oxylabs realtime API (parse), worker pool + token bucket, hard BUDGET with a clean
+ * Mechanics: Oxylabs Web API or the older Web Scraper API (oxylabs.mjs), worker pool + token bucket, hard BUDGET with a clean
  * stop (the stage counter never moves on a budget stop), quota/outage stop, checkpointed discovery
  * pages, shared ASIN memory + seller FACTS cache (facts, not verdicts: the current filters are
  * re-evaluated on cached facts), per-campaign delivery list, atomic file writes, Ctrl+C safe.
@@ -34,6 +34,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { abrufen, holeJson, wartezeit, voruebergehend, meldungVon, schlafen, ApiFehler } from "./wiederholen.mjs";
+import { oxylabsZugang, oxylabsAnfrage, oxylabsAntwort } from "./oxylabs.mjs";
 
 const SKRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 // optional .env (working folder first, then script folder); variables already set in the shell always win
@@ -71,15 +72,13 @@ const norm = (s) => String(s ?? "").toLowerCase().replace(/[^a-zäöüß0-9 ]/g,
 const SMOKE = flag("SMOKE", false);
 // the smoke test is a fixed technical check: settings left over in the environment (PowerShell keeps $env: values) must not widen or narrow it
 const SMOKE_IGNORIERT = SMOKE ? ["ZIEL", "BUDGET", "NEU_SEITEN", "SUB_SEITEN", "KAT_LIMIT", "KATEGORIEN", "KEYWORDS", "PREIS_MIN", "LAENDER", "LISTING_MAX_BEWERTUNGEN", "MAX_ANBIETER",
-  "PORTFOLIO_MAX_BEWERTUNGEN", "MAX_PRODUKTE", "MIN_MARKENANTEIL", "UMSATZ_MAX", "FIRMEN_AUSSCHLUSS"].filter((k) => String(env[k] ?? "").trim() !== "") : [];
+  "PORTFOLIO_MAX_BEWERTUNGEN", "MAX_PRODUKTE", "MIN_MARKENANTEIL", "UMSATZ_MIN", "UMSATZ_MAX", "FIRMEN_AUSSCHLUSS", "SORTIERUNG", "MIN_POTENZIAL"].filter((k) => String(env[k] ?? "").trim() !== "") : [];
 for (const k of SMOKE_IGNORIERT) delete env[k];
 const ANREICHERUNG_AN = flag("ANREICHERUNG", true);
-const U = env.OXYLABS_USER ?? env.OXYLABS_USERNAME;
-const P = env.OXYLABS_PASS ?? env.OXYLABS_PASSWORD;
+const OXZ = oxylabsZugang(env);
 const BD = env.BRIGHTDATA_TOKEN ?? env.BRIGHTDATA_API_KEY ?? null;
-const OX_URL = env.OXYLABS_URL || "https://realtime.oxylabs.io/v1/queries";
 const BD_URL = (env.BRIGHTDATA_URL || "https://api.brightdata.com").replace(/\/+$/, "");
-if (!U || !P) fail("Oxylabs-Zugang fehlt: OXYLABS_USER und OXYLABS_PASS setzen (oder OXYLABS_USERNAME / OXYLABS_PASSWORD).");
+if (!OXZ) fail("Oxylabs-Zugang fehlt: OXYLABS_API_KEY (Web API, aktuelle Oxylabs-Konten) in die .env eintragen — oder OXYLABS_USER und OXYLABS_PASS (ältere Web Scraper API).");
 
 const KAMPAGNE = SMOKE ? "smoke" : String(env.KAMPAGNE || "standard").trim();
 if (!/^[\w.-]{1,60}$/.test(KAMPAGNE)) fail(`KAMPAGNE=${KAMPAGNE}: nur Buchstaben, Ziffern, Punkt, Minus, Unterstrich.`);
@@ -95,6 +94,7 @@ const CFG = {
   KATEGORIEN: liste("KATEGORIEN"),                           // name fragments, empty = all active
   KAT_LIMIT: num("KAT_LIMIT", SMOKE ? 2 : 0),                // 0 = no limit
   PREIS_MIN: num("PREIS_MIN", 0, { int: false }),            // server-side price filter (p_36), 0 = off
+  SORTIERUNG: String(env.SORTIERUNG || "neu").trim().toLowerCase(), // order of the category lists: neu | bestseller | relevanz | bewertung
   // ---- target-group filters: ALL OFF by default ----
   LAENDER: liste("LAENDER").map((s) => s.toUpperCase()),
   LISTING_MAX_BEWERTUNGEN: num("LISTING_MAX_BEWERTUNGEN", 0),
@@ -102,7 +102,10 @@ const CFG = {
   PORTFOLIO_MAX_BEWERTUNGEN: num("PORTFOLIO_MAX_BEWERTUNGEN", 0),
   MAX_PRODUKTE: num("MAX_PRODUKTE", 0),
   MIN_MARKENANTEIL: num("MIN_MARKENANTEIL", 0, { int: false, max: 1 }),
+  UMSATZ_MIN: num("UMSATZ_MIN", 0),                          // monthly EUR; set -> revenue band on the full estimate
   UMSATZ_MAX: num("UMSATZ_MAX", 0),
+  UMSATZ_FRUEH_FAKTOR: num("UMSATZ_FRUEH_FAKTOR", 2, { int: false, min: 1 }), // safety margin of the early revenue drops
+  MIN_POTENZIAL: num("MIN_POTENZIAL", 0, { max: 5 }),         // listing weaknesses of the main product (0-5), 0 = off
   FIRMEN_AUSSCHLUSS: liste("FIRMEN_AUSSCHLUSS").map(norm).filter(Boolean),
   // ---- stages / data ----
   SORTIMENT: flag("SORTIMENT", true),
@@ -125,13 +128,19 @@ const FILTER_AN = [
   CFG.PORTFOLIO_MAX_BEWERTUNGEN && `PORTFOLIO_MAX_BEWERTUNGEN=${CFG.PORTFOLIO_MAX_BEWERTUNGEN}`,
   CFG.MAX_PRODUKTE && `MAX_PRODUKTE=${CFG.MAX_PRODUKTE}`,
   CFG.MIN_MARKENANTEIL && `MIN_MARKENANTEIL=${CFG.MIN_MARKENANTEIL}`,
+  CFG.UMSATZ_MIN && `UMSATZ_MIN=${CFG.UMSATZ_MIN}`,
   CFG.UMSATZ_MAX && `UMSATZ_MAX=${CFG.UMSATZ_MAX}`,
+  CFG.MIN_POTENZIAL && `MIN_POTENZIAL=${CFG.MIN_POTENZIAL}`,
+  CFG.SORTIERUNG !== "neu" && `SORTIERUNG=${CFG.SORTIERUNG}`,
   CFG.FIRMEN_AUSSCHLUSS.length && `FIRMEN_AUSSCHLUSS=${CFG.FIRMEN_AUSSCHLUSS.join(",")}`,
   CFG.PREIS_MIN && `PREIS_MIN=${CFG.PREIS_MIN}`,
 ].filter(Boolean);
-const SORTIMENT_FILTER = CFG.PORTFOLIO_MAX_BEWERTUNGEN || CFG.MAX_PRODUKTE || CFG.MIN_MARKENANTEIL || CFG.UMSATZ_MAX;
+const SORTIMENT_FILTER = CFG.PORTFOLIO_MAX_BEWERTUNGEN || CFG.MAX_PRODUKTE || CFG.MIN_MARKENANTEIL || CFG.UMSATZ_MIN || CFG.UMSATZ_MAX;
+const SORT_PARAM = { neu: "date-desc-rank", bestseller: "exact-aware-popularity-rank", relevanz: "", bewertung: "review-rank" };
+if (!(CFG.SORTIERUNG in SORT_PARAM)) fail(`SORTIERUNG=${CFG.SORTIERUNG} ist ungültig (erlaubt: ${Object.keys(SORT_PARAM).join(", ")}).`);
+if (CFG.UMSATZ_MIN && CFG.UMSATZ_MAX && CFG.UMSATZ_MIN >= CFG.UMSATZ_MAX) fail("UMSATZ_MIN muss kleiner als UMSATZ_MAX sein (beides Monatsumsatz in EUR).");
 if (!CFG.SORTIMENT && SORTIMENT_FILTER) console.warn("WARNUNG: SORTIMENT=0 — Sortiment-Filter greifen nur bei Verkäufern, deren Sortiment schon im Gedächtnis steht.");
-if (!BD) console.warn("Hinweis: kein BRIGHTDATA_TOKEN — Leads ohne Kontaktdaten (E-Mail, Telefon, Register).");
+if (!BD && OXZ.modus !== "webapi") console.warn("Hinweis: kein BRIGHTDATA_TOKEN — Leads ohne Kontaktdaten (E-Mail, Telefon, Register).");
 
 // ---------- categories, subcategories, keywords ----------
 const katDatei = existsSync("kategorien.json") ? "kategorien.json" : join(SKRIPT_DIR, "kategorien.json");
@@ -183,7 +192,7 @@ const DEF = () => ({
   version: 1, stufe: 1, kandidaten: [], seller: {}, s1: {}, listen: {}, bd_jobs: {},
   usage: { ox: 0, bd: 0 },
   funnel: { discovery: 0, kandidaten: 0, pdp_done: 0, pdp_ok: 0, seller: 0, profil_ok: 0, profil_raus: 0, portfolio_ok: 0, sortiment_raus: 0, qa_ok: 0, final: 0, exportiert: 0 },
-  ausschluss: {}, fehler: {}, land_stat: {}, feld_stat: { pricing_count_gefuellt: 0, pricing_count_leer: 0 },
+  ausschluss: {}, fehler: {}, land_stat: {}, feld_stat: { pricing_count_gefuellt: 0, pricing_count_leer: 0 }, werbung: {},
   start: new Date().toISOString(), laeufe: 0,
 });
 const geladen = ladeJson(F.state, null);
@@ -231,19 +240,21 @@ class QuotaError extends StopError {}
 class BudgetError extends Error {}
 class AbortError extends Error {}          // another worker stopped the run: leave the item untouched
 let ABORT = false, STOPGRUND = null, AKTIV = 1, inflight = 0, nullFolge = 0, BD_AUS = null, BD_STOPP = null, USER_ABBRUCH = false;
+let erster429 = null;
 // Stages 1-4 stop early enough that the final check (stage 5) can still run for the hits found so far.
 const QA_RESERVE = CFG.ENDKONTROLLE ? Math.min(Math.ceil(CFG.BUDGET * 0.05), CFG.ZIEL > 0 ? CFG.ZIEL + 10 : Infinity) : 0;
 const limitJetzt = () => (AKTIV >= 5 ? CFG.BUDGET : CFG.BUDGET - QA_RESERVE);
-const AUTH = "Basic " + Buffer.from(`${U}:${P}`).toString("base64");
 
 const pause = (ms) => schlafen(ms, () => ABORT);   // backoff pauses end early on a stop
 const API_FEHL = { ox: 0, bd: 0 };                 // calls of this start that failed for good (after all attempts or permanent)
-const QUOTA_429 = /monthly|traffic limit|subscription|insufficient|balance/i, QUOTA = /no active subscription|insufficient|out of credits|quota exceeded|traffic limit/i;
+const QUOTA_429 = /monthly|traffic limit|subscription|insufficient|balance|quota/i, QUOTA = /no active subscription|insufficient|out of credits|quota exceeded|traffic limit/i;
 // retry rule: wiederholen.mjs. The budget slot is reserved before any await, otherwise parallel workers overshoot the cap.
+// oxylabs.mjs builds the request for the Web API or the older Web Scraper API and returns the answer in the old shape.
 async function ox(body) {
   let a = null;
+  const { url, init } = oxylabsAnfrage(OXZ, body);
   try {
-    a = await abrufen(OX_URL, { method: "POST", headers: { "Content-Type": "application/json", Authorization: AUTH }, body: JSON.stringify(body) }, {
+    a = await abrufen(url, init, {
       label: "Oxylabs", maxVersuche: CFG.MAX_RETRIES, timeoutMs: 180000, schlafen: pause,
       vorVersuch: async () => {
         if (ABORT) throw new AbortError();
@@ -255,9 +266,13 @@ async function ox(body) {
       nachVersuch: (x) => {
         inflight--;
         // a 2xx answer is paid, also when its body is unreadable (counted as one request)
-        if (x.http >= 200 && x.http < 300) S.usage.ox += x.status ? Math.max(1, x.j?.results?.length ?? 1) : 1;
+        if (x.http >= 200 && x.http < 300) { erster429 = null; S.usage.ox += x.status ? Math.max(1, x.j?.results?.length ?? 1) : 1; }
         else if (x.http) {               // quota/access: the whole run stops cleanly (rate limit 429 without quota wording is retried)
-          if ([401, 402, 403].includes(x.http) || (x.http === 429 ? QUOTA_429 : QUOTA).test(x.text)) throw new QuotaError(`Oxylabs HTTP ${x.http}: ${x.text.slice(0, 200)}`);
+          if (x.http === 401) throw new QuotaError(`Oxylabs lehnt den Zugang ab (HTTP 401) — ${OXZ.modus === "webapi" ? "OXYLABS_API_KEY" : "OXYLABS_USER/OXYLABS_PASS"} in der .env prüfen. ${x.text.slice(0, 120)}`.trim());
+          if ([402, 403].includes(x.http)) throw new QuotaError(`Oxylabs HTTP ${x.http}: kein aktiver Tarif bzw. Guthaben aufgebraucht. ${x.text.slice(0, 160)}`.trim());
+          if ((x.http === 429 ? QUOTA_429 : QUOTA).test(x.text)) throw new QuotaError(`Oxylabs HTTP ${x.http}: ${x.text.slice(0, 200)}`);
+          // the Web API also answers 429 when the monthly quota is used up, without saying so
+          if (x.http === 429 && Date.now() - (erster429 ??= Date.now()) > 90000) throw new QuotaError("Oxylabs antwortet seit über 90 Sekunden nur mit HTTP 429 — Kontingent aufgebraucht oder Tarif zu klein. Im Oxylabs-Dashboard prüfen, dann denselben Befehl erneut starten.");
         }
       } });
   } catch (e) {
@@ -265,6 +280,7 @@ async function ox(body) {
     API_FEHL.ox++;
     if (API_FEHL.ox <= 5) console.error(`\n  ${e.message}`);       // permanent errors (400, 404, 422) and exhausted retries: this item only
   }
+  if (a?.j) oxylabsAntwort(a.j);
   if (a?.j?.results?.[0]?.content != null) { nullFolge = 0; return a.j; }
   // a 2xx without content is paid but unusable: not requested twice
   if (++nullFolge >= 30) throw new StopError("Ausfall: 30 Abrufe in Folge ohne Ergebnis — Internet/Oxylabs prüfen, dann denselben Befehl erneut starten.");
@@ -308,7 +324,11 @@ process.on("SIGTERM", () => stop("Abbruch (SIGTERM)"));
 // ---------- parsing helpers ----------
 const clean = (v) => (v == null ? null : String(v).replace(/[\r\n\t\u00a0]+/g, " ").replace(/\s+/g, " ").trim() || null);
 const markeClean = (s) => norm(s).replace(/^(marke|brand|hersteller|manufacturer)\s+/i, "").trim();
-const PLATZHALTER = /^(generic|generisch|unbekannt|unknown|no brand|ohne marke|keine marke|n a|na|none|diverse)$/;
+const markeAnzeige = (v) => clean(String(v ?? "").replace(/^\s*(marke|brand|hersteller|manufacturer)\s*:\s*/i, ""));
+// placeholder brands Amazon uses for unbranded goods, in several marketplace languages ("Générique", "Genérico" …);
+// accents are removed first, because norm() would turn "é" into a space
+const PLATZHALTER = /^(generic|generique|generico|generiek|generisch|unbranded|unbekannt|unknown|no brand|nobrand|no name|noname|ohne marke|keine marke|sans marque|sin marca|senza marca|n a|na|none|diverse)$/;
+const istPlatzhalter = (roh) => PLATZHALTER.test(markeClean(String(roh ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")));
 const AMAZON_IDS = new Set(["A3JWKAKR8XB7XF", "ATVPDKIKX0DER", "A1PA6795UKMFR9"]);
 const istAmazon = (id, name) => AMAZON_IDS.has(id) || /^amazon(\.|\s|$)/i.test(String(name ?? "").trim());
 // "50+ gekauft", "1.000+", "1K+", "1.5K+", "2 Tsd.+": with a k/Tsd/Mio suffix the separator is a decimal point
@@ -386,10 +406,31 @@ const pruefeSortiment = (f) => {
     if ((f.marken_n ?? 0) < Math.min(3, f.familien_probe ?? 3)) return "markenanteil_unklar";
     if ((f.dominanz ?? 0) < CFG.MIN_MARKENANTEIL * 100) return "markenanteil_zu_gering";
   }
-  // only on a measured basis ("X+ gekauft" on >= 2 sampled families, scaled to all families); estimates never filter
-  if (!f.partial && CFG.UMSATZ_MAX > 0 && f.umsatz_gem != null && f.umsatz_gem > CFG.UMSATZ_MAX) return "umsatz_ueber_max";
+  // early revenue verdict from storefront page 1, only when it is clear even with the safety factor
+  if (f.partial && CFG.UMSATZ_MAX > 0 && f.s1_umsatz_gem != null && f.s1_umsatz_gem > CFG.UMSATZ_MAX * CFG.UMSATZ_FRUEH_FAKTOR) return "umsatz_ueber_max";
+  if (f.partial && CFG.UMSATZ_MIN > 0 && f.s1_umsatz_hoch != null && f.s1_umsatz_hoch < CFG.UMSATZ_MIN / CFG.UMSATZ_FRUEH_FAKTOR) return "umsatz_unter_min";
+  if (f.partial) return null;
+  if (CFG.UMSATZ_MIN > 0) {
+    // revenue band: the full estimate counts, but only with a measured part ("X+ gekauft" on >= 2 sampled families)
+    if (f.umsatz_gem == null || !f.umsatz) return "umsatz_nicht_messbar";
+    if (f.umsatz < CFG.UMSATZ_MIN) return "umsatz_unter_min";
+    if (CFG.UMSATZ_MAX > 0 && f.umsatz > CFG.UMSATZ_MAX) return "umsatz_ueber_max";
+    return null;
+  }
+  // upper limit alone: only on a measured basis; estimates never filter
+  if (CFG.UMSATZ_MAX > 0 && f.umsatz_gem != null && f.umsatz_gem > CFG.UMSATZ_MAX) return "umsatz_ueber_max";
   return null;
 };
+// listing weaknesses of the main product = room for SEO, content and ads work (unknown fields never count)
+function potenzial(k) {
+  const h = [];
+  if (k?.bilder != null && k.bilder < 7) h.push("weniger als 7 Bilder");
+  if (k?.bullets != null && k.bullets < 5) h.push("weniger als 5 Bulletpoints");
+  if (k?.aplus === false) h.push("kein A+-Content erkannt");
+  if (k?.video === false) h.push("kein Video");
+  if (k?.titel_len != null && k.titel_len > 0 && k.titel_len < 80) h.push("kurzer Titel (unter 80 Zeichen)");
+  return { score: h.length, hinweise: h, bewertbar: k?.video != null || k?.aplus != null };
+}
 // null = no fresh facts · {ok:false,grund} = fails a current filter · {ok:true} = all decidable and passed · {ok:null} = needs measuring
 function bewerteFakten(f) {
   if (!f || !frischMs(f.t) || !f.land) return null;
@@ -406,6 +447,10 @@ function bewerteFakten(f) {
 // continue until the budget or the lists end.
 // The first wave stays small until the pass rates of stages 3 and 4 are measured (default rates are only guesses).
 const WELLE = 100, START_WELLE = 20;
+// with a very low hit rate (narrow revenue band) the demand of one wave would otherwise reach tens of thousands of product
+// pages: the budget would be spent in stages 1-2 before a single seller is measured. A wave therefore covers at most this many
+// profiles; the next wave follows as soon as stage 4 has measured them.
+const MAX_PROFILE_JE_WELLE = 100;
 const kalibriert = () => S.funnel.profil_ok + S.funnel.profil_raus >= 20 && S.funnel.portfolio_ok + S.funnel.sortiment_raus >= 20;
 const wellenZiel = () => { const w = S.funnel.portfolio_ok + (kalibriert() ? WELLE : START_WELLE); return CFG.ZIEL > 0 ? Math.min(CFG.ZIEL, w) : w; };
 const quote = (ok, nein, def) => (ok + nein >= 20 ? Math.max(0.03, ok / (ok + nein)) : def);
@@ -417,7 +462,7 @@ function bedarf() {
   const p3 = quote(S.funnel.profil_ok, S.funnel.profil_raus, CFG.LAENDER.length || CFG.FIRMEN_AUSSCHLUSS.length ? 0.2 : 0.9);
   const p2 = S.funnel.pdp_done >= 50 ? Math.max(0.02, S.funnel.seller / S.funnel.pdp_done) : 0.5;   // new sellers per product page
   const mindest = (n, min) => (n > 0 ? Math.max(n, min) : 0);
-  const profil = mindest(Math.ceil((Math.max(0, wellenZiel() - S.funnel.portfolio_ok) / p4) * 1.15) - profilOk, 5);
+  const profil = Math.min(mindest(Math.ceil((Math.max(0, wellenZiel() - S.funnel.portfolio_ok) / p4) * 1.15) - profilOk, 5), MAX_PROFILE_JE_WELLE);
   const seller = mindest(Math.ceil((profil / p3) * 1.15) - neu, 10);
   const pdp = mindest(Math.ceil((seller / p2) * 1.15) - offenPdp, 50);
   return { profil, seller, pdp, p2, p3 };
@@ -425,11 +470,12 @@ function bedarf() {
 
 // ---------- STAGE 1: DISCOVERY ----------
 const PREIS_RH = CFG.PREIS_MIN > 0 ? `p_36%3A${Math.round(CFG.PREIS_MIN * 100)}-` : "";
-const nodeUrl = (e) => (p) => `https://www.amazon.de/s?${e.alias ? `i=${encodeURIComponent(e.alias)}&` : ""}rh=n%3A${e.node}${PREIS_RH ? "%2C" + PREIS_RH : ""}&s=date-desc-rank&page=${p}`;
+const SORT_S = SORT_PARAM[CFG.SORTIERUNG] ? `&s=${SORT_PARAM[CFG.SORTIERUNG]}` : "", SORT_ID = CFG.SORTIERUNG === "neu" ? "" : `|${CFG.SORTIERUNG}`;
+const nodeUrl = (e) => (p) => `https://www.amazon.de/s?${e.alias ? `i=${encodeURIComponent(e.alias)}&` : ""}rh=n%3A${e.node}${PREIS_RH ? "%2C" + PREIS_RH : ""}${SORT_S}&page=${p}`;
 function baueListen() {
   const l = [];
-  for (const k of KATEGORIEN) l.push({ id: `kat|${k.alias ?? ""}|${k.node}`, typ: "kategorie", kat: k.name, label: k.name, seiten: CFG.NEU_SEITEN, url: nodeUrl(k) });
-  if (CFG.SUB_SEITEN > 0) for (const s of SUBS) l.push({ id: `sub|${s.alias ?? ""}|${s.node}`, typ: "unterkategorie", kat: s.n ?? "Unterkategorie", label: `${s.n ?? "?"} › ${s.node}`, seiten: CFG.SUB_SEITEN, url: nodeUrl(s) });
+  for (const k of KATEGORIEN) l.push({ id: `kat|${k.alias ?? ""}|${k.node}${SORT_ID}`, typ: "kategorie", kat: k.name, label: k.name, seiten: CFG.NEU_SEITEN, url: nodeUrl(k) });
+  if (CFG.SUB_SEITEN > 0) for (const s of SUBS) l.push({ id: `sub|${s.alias ?? ""}|${s.node}${SORT_ID}`, typ: "unterkategorie", kat: s.n ?? "Unterkategorie", label: `${s.n ?? "?"} › ${s.node}`, seiten: CFG.SUB_SEITEN, url: nodeUrl(s) });
   for (const kw of KEYWORDS) l.push({ id: `kw|${kw.toLowerCase()}`, typ: "keyword", kat: `Keyword: ${kw}`, label: `Keyword „${kw}"`, seiten: CFG.KW_SEITEN,
     url: (p) => `https://www.amazon.de/s?k=${encodeURIComponent(kw)}${PREIS_RH ? `&rh=${PREIS_RH}` : ""}&page=${p}` });
   return [...new Map(l.filter((x) => x.seiten > 0).map((x) => [x.id, x])).values()];
@@ -465,6 +511,7 @@ async function stufe1() {
       saveT(); return;
     }
     S.s1[key] = items.length; x.seiten++;
+    for (const w of [...(Array.isArray(c.results?.paid) ? c.results.paid : []), ...items.filter((i) => i.is_sponsored)]) if (w?.asin) S.werbung[w.asin] = 1;
     if (!items.length) { if (!x.ende || p < x.ende) x.ende = p; saveT(); return; }
     for (const it of items) {
       S.funnel.discovery++; x.treffer++;
@@ -487,6 +534,8 @@ async function stufe1() {
       // listings without values (fresh listings) are never dropped by these filters
       if (CFG.LISTING_MAX_BEWERTUNGEN > 0 && rev != null && rev > CFG.LISTING_MAX_BEWERTUNGEN) { drop("listing_bewertungen"); continue; }
       if (CFG.MAX_ANBIETER > 0 && it.pricing_count != null && it.pricing_count > CFG.MAX_ANBIETER) { drop("zu_viele_anbieter"); continue; }
+      // one listing alone far above the revenue cap: the seller is too big, skip it for free
+      if (CFG.UMSATZ_MAX > 0 && (kaeufer(it.sales_volume) ?? 0) * (Number(it.price) || 0) > CFG.UMSATZ_MAX * CFG.UMSATZ_FRUEH_FAKTOR) { drop("listing_umsatz_ueber_max"); continue; }
       if (hint) geplant.add(hint);
       S.kandidaten.push({ asin, titel: it.title ?? "", preis: Number(it.price) || null, reviews: rev, anbieter: it.pricing_count ?? null,
         kat: l.kat, quelle: l.typ, liste: l.id, url: `https://www.amazon.de/dp/${asin}`, ...(hint ? { sid_hint: hint } : {}) });
@@ -498,7 +547,7 @@ async function stufe1() {
   const ersteSeiten = listen.filter((l) => listSt(l).seiten === 0).map((l) => ({ l, p: offeneSeiten(l)[0] })).filter((x) => x.p != null);
   await pool(ersteSeiten, CFG.CONC, holen, "Discovery Seite 1");
   if (ersteSeiten.length && listen.every((l) => listSt(l).seiten === 0 && listSt(l).leer_lauf !== S.laeufe && !listSt(l).tot))
-    throw new StopError("Discovery: keine einzige Listenseite abrufbar — Internet, Oxylabs-Zugang bzw. OXYLABS_URL prüfen, dann denselben Befehl erneut starten.");
+    throw new StopError("Discovery: keine einzige Listenseite abrufbar — Internet und Oxylabs-Zugang (Schlüssel, Tarif) prüfen, dann denselben Befehl erneut starten.");
   // Phase B: further pages, interleaved by page number, only as many as this wave still needs
   limit = bedarf().pdp; neuK = 0;
   const rest = listen.filter((l) => listSt(l).seiten > 0 && !listSt(l).tot).map((l) => ({ l, ps: offeneSeiten(l) }));
@@ -533,7 +582,9 @@ async function stufe2() {
     const r = rangVon(c);
     Object.assign(k, { seller_id: sid, seller_name: clean(fm.name), preis: Number(c.price) || k.preis || null, parent: c.parent_asin ?? k.asin,
       bilder: Array.isArray(c.images) ? c.images.length : 0, bullets: String(c.bullet_points ?? "").split("\n").filter((x) => x.trim()).length,
-      beschr: String(c.description ?? "").length, marke: clean(c.manufacturer), rang: r?.r ?? null, rang_kat: r?.k ?? null, nodes: nodesAus(c) });
+      beschr: String(c.description ?? "").length, marke: markeAnzeige(c.brand || c.manufacturer), rang: r?.r ?? null, rang_kat: r?.k ?? null, nodes: nodesAus(c),
+      video: typeof c.has_videos === "boolean" ? c.has_videos : null, aplus: Array.isArray(c.description_images) ? c.description_images.length > 0 : null,
+      titel_len: [c.title ?? c.product_name, c.subtitle].filter(Boolean).join(" ").length || null });
     if (DELIV.has(sid) || MASTER_IDS.has(sid)) { k.raus = "bereits_geliefert"; drop("bereits_geliefert"); return saveT(); }
     const v = bewerteFakten(FACTS[sid]); if (v?.ok === false) { k.raus = "cache_" + v.grund; drop(k.raus); return saveT(); }
     if (!S.seller[sid]) neue.add(sid);
@@ -567,6 +618,7 @@ async function stufe3() {
   console.log(`  ${de(S.funnel.profil_ok)} Profile ok${ausCache ? ` (${de(ausCache)} aus dem Gedächtnis, 0 Abfragen)` : ""}`);
   saveMem();
   async function profilPruefen(id, s) {
+    if (CFG.MIN_POTENZIAL > 0) { const p = potenzial(s.hp); if (p.bewertbar && p.score < CFG.MIN_POTENZIAL) { raus(s, "kaum_optimierungspotenzial"); return saveT(); } }
     let f = FACTS[id];
     if (f && frischMs(f.t) && f.land) ausCache++;
     else {
@@ -574,9 +626,13 @@ async function stufe3() {
       for (let v = 0; v < 2 && !c?.business_address; v++) c = con(await ox({ source: "amazon_sellers", domain: "de", query: id, parse: true })) ?? c;
       if (!c) { s.versuche = (s.versuche ?? 0) + 1; if (s.versuche >= 3) raus(s, "profil_fehler"); return saveT(); }
       if (!c.business_address) { raus(s, "keine_adresse"); return saveT(); }
-      f = FACTS[id] = { ...(FACTS[id] ?? {}), firma: clean(c.business_name), adresse: clean(c.business_address), land: landAus(c.business_address), t: Date.now() };
+      // the Web API also shows the imprint data of the profile page: contact data without Bright Data
+      f = FACTS[id] = { ...(FACTS[id] ?? {}), firma: clean(c.business_name), adresse: clean(c.business_address), land: landAus(c.business_address), t: Date.now(),
+        email: clean(c.email), telefon: clean(c.phone_number), ustid: clean(c.vat_number), hrb: clean(c.trade_register_number), rechtsform: clean(c.business_type),
+        gf: gfAus(c.description) };
     }
     Object.assign(s, { firma: f.firma, adresse: f.adresse, land: f.land });
+    for (const k of ["email", "telefon", "ustid", "hrb", "rechtsform", "gf"]) if (f[k] && !s[k]) s[k] = f[k];
     S.land_stat[f.land] = (S.land_stat[f.land] ?? 0) + 1;
     const g = pruefeProfil(f); if (g) { raus(s, g); return saveT(); }
     s.status = "profil_ok"; S.funnel.profil_ok++; saveT();
@@ -599,8 +655,16 @@ async function sortimentMessen(id, s) {
   // unique review counts (variations share reviews|rating) = one-sided safe lower bound of portfolio reviews
   const uniq = new Map(); const addRev = (arr) => { for (const i of arr) if (i.reviews_count) uniq.set(`${i.reviews_count}|${i.rating ?? ""}`, i.reviews_count); };
   const revMin = () => [...uniq.values()].reduce((a, b) => a + b, 0);
-  const teil = (kacheln) => (FACTS[id] = { ...basis, partial: true, kacheln, s1rev_min: revMin() });
+  const teil = (kacheln, extra = {}) => (FACTS[id] = { ...basis, partial: true, kacheln, s1rev_min: revMin(), ...extra });
   addRev(o1);
+  // early revenue estimate from page 1: measured tiles ("X+ gekauft" x price) and, scaled to the whole storefront, an
+  // optimistic total. Clearly outside the band (with UMSATZ_FRUEH_FAKTOR) = no further pages and no product sample.
+  if (CFG.UMSATZ_MIN > 0 || CFG.UMSATZ_MAX > 0) {
+    let gem = 0, rest = 0;
+    for (const i of o1) { const u = kaeufer(i.sales_volume), p = Number(i.price) || 0; if (u && p) gem += u * p; else if (p) rest += p; }
+    const fr = { s1_umsatz_gem: Math.round(gem), s1_umsatz_hoch: Math.round((gem + CFG.SCHAETZ_KAEUFER * rest) * Math.max(1, (g ?? o1.length) / o1.length)) };
+    if ((CFG.UMSATZ_MAX > 0 && fr.s1_umsatz_gem > CFG.UMSATZ_MAX * CFG.UMSATZ_FRUEH_FAKTOR) || (CFG.UMSATZ_MIN > 0 && fr.s1_umsatz_hoch < CFG.UMSATZ_MIN / CFG.UMSATZ_FRUEH_FAKTOR)) return teil(g, fr);
+  }
   // early aborts only when the matching filter is switched on (facts stay "partial" and are re-measured if the filter changes)
   if (CFG.MAX_PRODUKTE > 0 && g != null && g > CFG.MAX_PRODUKTE) return teil(g);
   if (CFG.PORTFOLIO_MAX_BEWERTUNGEN > 0 && revMin() > CFG.PORTFOLIO_MAX_BEWERTUNGEN) return teil(g);
@@ -626,8 +690,8 @@ async function sortimentMessen(id, s) {
     if (!c) continue;
     ok++;
     const pa = c.parent_asin ?? it.asin; if (fam.has(pa)) continue; fam.add(pa);
-    const mRoh = c.manufacturer ?? c.brand ?? "", m = markeClean(mRoh);
-    if (m && !PLATZHALTER.test(m)) { marken.push(m); orig[m] ??= clean(mRoh); }
+    const mRoh = c.brand || c.manufacturer || "", m = markeClean(mRoh);
+    if (m && !istPlatzhalter(mRoh)) { marken.push(m); orig[m] ??= markeAnzeige(mRoh); }
     const u = kaeufer(c.sales_volume ?? it.sales_volume), pr = Number(c.price ?? it.price) || 0, r = rangVon(c);
     rp.push({ r: r?.r ?? null, k: r?.k ?? s.hp?.kat ?? null, p: pr || null, u: u ?? null });
     if (u && pr) { umsatzGem += u * pr; famGem++; } else if (pr) preisUngem += pr;
@@ -794,6 +858,7 @@ async function bdAbholen(snap, job) {
 async function stufe6() {
   AKTIV = 6;
   const offen = () => Object.entries(S.seller).filter(([, s]) => s.status === "qa_ok");
+  for (const [, s] of offen()) if (s.email && !s.bd_job) finalisieren(s);               // e-mail already from the seller profile: no Bright Data needed
   if (!BD) { for (const [, s] of offen()) finalisieren(s); return; }
   for (const [snap, job] of Object.entries(S.bd_jobs)) await bdAbholen(snap, job);       // paid jobs from an earlier start first
   const ids = offen().filter(([, s]) => !s.bd_job).map(([id]) => id);
@@ -846,9 +911,11 @@ function rangModell() {
 // ---------- EXPORT ----------
 const SPALTEN = ["Firma", "Marke", "Seller-ID", "Storefront-URL", "Verkäuferprofil-URL", "Haupt-ASIN", "Produkt-URL", "Kategorie", "Quelle", "Land", "Adresse",
   "Produktpreis", "Produktbilder", "Bulletpoints", "Beschreibungslänge", "Produkte", "Produkte gekappt", "Produktfamilien", "Portfolio-Bewertungen",
-  "Markenanteil %", "Umsatz/Monat ca. EUR", "Umsatzbasis", "Bestseller-Rang", "Umsatz Rang-Modell EUR", "E-Mail", "Telefon", "Handelsregister",
+  "Markenanteil %", "Umsatz/Monat ca. EUR", "Umsatz/Jahr ca. EUR", "Umsatzbasis", "Bestseller-Rang", "Umsatz Rang-Modell EUR",
+  "Optimierungspotenzial (0-5)", "Optimierungshinweise", "Werbung gesehen", "E-Mail", "Telefon", "Handelsregister",
   "USt-IdNr", "Rechtsform", "Vertretungsberechtigt", "Datenstand"];
-const QUELLE_TXT = { kategorie: "Neuheiten Kategorie", unterkategorie: "Neuheiten Unterkategorie", keyword: "Keyword-Suche" };
+const SORT_TXT = { neu: "Neuheiten", bestseller: "Bestseller", relevanz: "Empfohlen", bewertung: "Bestbewertet" }[CFG.SORTIERUNG];
+const QUELLE_TXT = { kategorie: `${SORT_TXT} Kategorie`, unterkategorie: `${SORT_TXT} Unterkategorie`, keyword: "Keyword-Suche" };
 // one line per cell, quoted when needed, formula-like values neutralised (phone numbers like "+49 30 123" stay untouched)
 const esc = (v) => {
   let s = v == null ? "" : String(v).replace(/\r\n?|\n/g, " ");
@@ -862,10 +929,11 @@ function exportieren(modell) {
   for (const [id, s] of Object.entries(S.seller)) {
     if (s.status !== "final" || s.exportiert_am) continue;
     if (MASTER_IDS.has(id)) { s.exportiert_am = "schon_im_master"; DELIV.add(id); continue; }
-    const k = s.hp;
-    neu.push([id, [s.firma, s.marke || k.marke, id, `https://www.amazon.de/s?me=${id}&marketplaceID=A1PA6795UKMFR9`, `https://www.amazon.de/sp?seller=${id}`,
+    const k = s.hp, pot = potenzial(k), werbung = [k.asin, ...(s.asins ?? [])].some((a) => S.werbung?.[a]);
+    neu.push([id, [s.firma, (istPlatzhalter(s.marke) ? "" : s.marke) || (istPlatzhalter(k.marke) ? "" : k.marke), id, `https://www.amazon.de/s?me=${id}&marketplaceID=A1PA6795UKMFR9`, `https://www.amazon.de/sp?seller=${id}`,
       k.asin, k.url, k.kat, QUELLE_TXT[k.quelle] ?? k.quelle, s.land, s.adresse_bd ?? s.adresse, k.preis, k.bilder, k.bullets, k.beschr,
-      s.kacheln, s.gekappt ? "ja" : "", s.familien, s.portfolio_rev, s.dominanz, s.umsatz, s.umsatz_basis, k.rang, modell.umsatz(s),
+      s.kacheln, s.gekappt ? "ja" : "", s.familien, s.portfolio_rev, s.dominanz, s.umsatz, s.umsatz ? s.umsatz * 12 : null, s.umsatz_basis, k.rang, modell.umsatz(s),
+      pot.bewertbar ? pot.score : null, pot.hinweise.join(", "), werbung ? "ja (Sponsored-Anzeige gesehen)" : "",
       s.email, s.telefon, s.hrb, s.ustid, s.rechtsform, s.gf, datum].map(esc).join(";")]);
   }
   if (!neu.length) return null;
@@ -976,12 +1044,13 @@ const hatArbeit = (n) => ({
     console.log(`Node ${process.versions.node}: ${major >= 18 ? "ok" : "ZU ALT — bitte Node 18 oder neuer installieren (nodejs.org, LTS)"}`);
     let ok = false;
     try {
-      const r = await fetch(OX_URL, { method: "POST", signal: AbortSignal.timeout(120000), headers: { "Content-Type": "application/json", Authorization: AUTH },
-        body: JSON.stringify({ source: "amazon", url: nodeUrl(KATEGORIEN[0] ?? { node: 3167641 })(1), parse: true }) });
+      const { url, init } = oxylabsAnfrage(OXZ, { source: "amazon", url: nodeUrl(KATEGORIEN[0] ?? { node: 3167641 })(1), parse: true });
+      const r = await fetch(url, { ...init, signal: AbortSignal.timeout(120000) });
       const t = await r.text(); ok = r.ok;
-      console.log(r.ok ? "Oxylabs: Zugang ok (1 Testabfrage)" : `Oxylabs: abgelehnt (HTTP ${r.status}) — Benutzername/Passwort bzw. Guthaben prüfen. ${t.slice(0, 120)}`);
+      const art = OXZ.modus === "webapi" ? "Web API, OXYLABS_API_KEY" : "Web Scraper API, Benutzer/Passwort";
+      console.log(r.ok ? `Oxylabs (${art}): Zugang ok (1 Testabfrage)` : `Oxylabs (${art}): abgelehnt (HTTP ${r.status}) — ${OXZ.modus === "webapi" ? "Schlüssel bzw. Tarif" : "Benutzername/Passwort bzw. Guthaben"} prüfen. ${t.slice(0, 120)}`);
     } catch (e) { console.log(`Oxylabs: nicht erreichbar (${e.message}) — Internetverbindung prüfen.`); }
-    console.log(`Bright Data: ${BD ? "Token gesetzt (Kontaktdaten an)" : "nicht gesetzt — Leads ohne E-Mail und Telefon"}`);
+    console.log(`Bright Data: ${BD ? "Token gesetzt (Kontaktdaten, wo das Verkäuferprofil keine E-Mail zeigt)" : OXZ.modus === "webapi" ? "nicht gesetzt — Kontaktdaten kommen aus dem Verkäuferprofil (Web API), fehlen aber, wo dort keine stehen" : "nicht gesetzt — Leads ohne E-Mail und Telefon"}`);
     console.log(`Skael: ${env.SKAEL_API_KEY ?? env.SKAEL_KEY ? "Schlüssel gesetzt (E-Mail-Prüfung, Website, Geschäftsführung, Anrede an)" : "nicht gesetzt — ohne E-Mail-Prüfung (Pflicht für E-Mail-Versand), Website und Geschäftsführung"}`);
     process.exit(ok && major >= 18 ? 0 : 1);
   }

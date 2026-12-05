@@ -24,6 +24,7 @@ Phase 8  Ergebnis übersetzen
 - Nie nach Schlüsseln im Chat fragen. Der Nutzer trägt sie selbst in die Datei `.env` ein.
 - Die Datei `.env` nie lesen, ausgeben oder durchsuchen. Ob Zugänge gesetzt sind, zeigt allein `node ../amazon_seller_scraper.mjs --pruefen`.
 - Nie zwei Läufe derselben `KAMPAGNE` gleichzeitig. Vor jedem Neustart prüfen, dass kein Lauf mehr läuft (`pgrep -f amazon_seller_scraper`).
+- Vor Testlauf und Großlauf auf Updates prüfen: `python3 ../../../werkzeuge/update.py pruefen`, bei „Update verfügbar“ holen und wie in `SKILL.md`, Abschnitt „Updates“, weitermachen.
 
 ## Arbeitsordner und Befehle
 
@@ -50,10 +51,13 @@ Aus der Auftragsdatei:
 |---|---|---|
 | B1 Branche / Produktbereich | `KATEGORIEN=Küche,Garten,…` (Namensteile aus `../kategorien.json`) oder `KEYWORDS=yogamatte,thermobecher` | ohne Angabe: alle 28 Kategorien. Bei sehr enger Nische Keywords zusätzlich |
 | B2 kleine / mittlere / große Händler | `MAX_PRODUKTE`, `PORTFOLIO_MAX_BEWERTUNGEN` | „keine Konzerne“: z. B. `PORTFOLIO_MAX_BEWERTUNGEN=25000`. **Nach Umsatz wird nicht gefiltert:** Der Umsatz steht als Spalte in der Liste. `UMSATZ_MAX` nur setzen, wenn der Nutzer ausdrücklich eine Umsatz-Obergrenze verlangt |
+| B2 Umsatzgröße, z. B. „ca. 1 Mio. € im Jahr“ | `UMSATZ_MIN` und `UMSATZ_MAX` in **EUR je Monat**, z. B. 1 Mio. ± 10 % → `UMSATZ_MIN=75000 UMSATZ_MAX=92000` | nur setzen, wenn der Nutzer eine Umsatzgröße nennt. Der Umsatz ist eine Schätzung aus Amazons Kaufzahlen (eher ± 30 % genau). Ein sehr enges Band verwirft auch passende Händler. Bei wenig Treffern ein breiteres Band vorschlagen |
+| B2 etablierte Marken statt junger Händler | `SORTIERUNG=bestseller` | sucht in den meistverkauften Produkten. Ohne Angabe: `neu` (Neuheiten, findet kleine und junge Händler) |
+| B2 „setzt Best Practices nicht um“ (SEO, Content, Werbung) | `MIN_POTENZIAL=1` (streng: `2`) | mindestens 1 bzw. 2 Schwächen im Hauptprodukt. Etablierte Marken haben selten mehr als eine. Geprüft werden: weniger als 7 Bilder, weniger als 5 Bulletpoints, kein A+-Content, kein Video, kurzer Titel. Kostet nichts. Werbung lässt sich nur als Hinweis erkennen |
 | B2 „mit eigener Marke“ | `MIN_MARKENANTEIL=0.7` | Händler, die vor allem eine Marke verkaufen |
 | D1 Länder | `LAENDER=DE,AT,CH` | **Sitz des Verkäufers.** Der Marktplatz ist immer amazon.de. Ohne Angabe: alle Länder (viele Verkäufer sitzen in China) |
 | D2 Ausschlüsse | `FIRMEN_AUSSCHLUSS=verlag,…`, Kategorien weglassen, Größenfilter | Amazon selbst ist immer ausgeschlossen |
-| D3 Ansprechpartner | Bright Data (E-Mail, Telefon, vertretungsberechtigte Person laut Amazon) und Skael (E-Mail-Prüfung, Website, Geschäftsführung, Anrede) | E-Mail-Prüfung für alle Länder, Website und Geschäftsführung nur für DE/AT/CH (Impressumspflicht) |
+| D3 Ansprechpartner | Verkäuferprofil (mit `OXYLABS_API_KEY`: E-Mail, Telefon, USt-IdNr., Handelsregister), Bright Data nur für Verkäufer ohne E-Mail im Profil, und Skael (E-Mail-Prüfung, Website, Geschäftsführung, Anrede) | E-Mail-Prüfung für alle Länder, Website und Geschäftsführung nur für DE/AT/CH (Impressumspflicht) |
 | A2 Kanal = E-Mail | **Skael-Schlüssel ist Pflicht** | ohne ihn bleiben alle Adressen ungeprüft (`Not Run`) und dürfen nicht in den Versand |
 | D4 Menge | `ZIEL=<Anzahl Leads>` | zählt für die ganze Kampagne, auch über Neustarts |
 | D4 Budget | `BUDGET=<Oxylabs-Abfragen>` | Faustregel unten |
@@ -61,7 +65,7 @@ Aus der Auftragsdatei:
 - **Kampagnenname:** Kurzname aus der Auftragsdatei, z. B. `KAMPAGNE=agentur-dach`. Für den Testlauf `KAMPAGNE=agentur-dach-test`.
 - **Budget-Faustregel:** Ohne Filter BUDGET ≈ 30 × ZIEL. Mit `LAENDER=DE,AT,CH` sind es eher 150–250 × ZIEL, weil nur ~15 % der Verkäufer dort sitzen. Mit weiteren Filtern noch mehr. Nach dem Testlauf zählt der gemessene Wert `requests_je_lead` aus `report_<kampagne>.json`.
 - **Kosten:**
-  - Oxylabs: ~0,45 USD je 1.000 Abfragen.
+  - Oxylabs: ~0,45–0,50 USD je 1.000 Abfragen (Web API: Starter 15 USD/Monat für 30.000 Abfragen).
   - Bright Data: ~1,50 USD je 1.000 Leads.
   - Skael: 3 Credits je E-Mail-Prüfung, dazu ~5–50 Credits je DACH-Lead für Website und Geschäftsführung (ohne Firmen-E-Mail eher oben, Einzelfälle darüber).
 
@@ -80,9 +84,12 @@ python3 --version      # für den Sperrlisten-Abgleich in Phase 7; Windows: pyth
 |---|---|
 | `node: command not found` oder „Node … ZU ALT“ | Nutzer bitten, Node.js LTS von nodejs.org zu installieren. Danach das Terminal bzw. die App neu starten |
 | „Oxylabs-Zugang fehlt“ | Gibt es `../.env` noch nicht: `cp ../.env.example ../.env` ausführen. Die Datei dem Nutzer im Texteditor öffnen (macOS `open -e ../.env`, Windows `notepad ..\.env`), denn Dateien mit führendem Punkt zeigt der Finder nicht an. Er trägt Benutzer und Passwort des Oxylabs-API-Nutzers ein (Konto unter oxylabs.io, Produkt „Web Scraper API“), speichert und sagt Bescheid. **Nicht im Chat abfragen, die Datei nicht selbst lesen** |
-| „Oxylabs: abgelehnt (HTTP 401/403)“ | Benutzer oder Passwort falsch, oder es ist der Dashboard-Login statt des API-Nutzers |
+| „Oxylabs-Zugang fehlt“ bei einem aktuellen Oxylabs-Konto | Aktuelle Konten haben keinen Benutzernamen mehr, sondern einen Schlüssel: im Oxylabs-Dashboard unter „API Keys“ kopieren und als `OXYLABS_API_KEY=` in die `.env` eintragen lassen |
+| „Oxylabs (Web API …): abgelehnt (HTTP 401)“ | Schlüssel falsch kopiert oder widerrufen. Neu kopieren lassen |
+| „Oxylabs …: abgelehnt (HTTP 402/403)“ oder „kein aktiver Tarif“ | Im Oxylabs-Dashboard ist kein Tarif aktiv oder das Kontingent ist aufgebraucht |
+| „Oxylabs (Web Scraper API …): abgelehnt (HTTP 401/403)“ | ältere Konten: Benutzer oder Passwort falsch, oder es ist der Dashboard-Login statt des API-Nutzers |
 | „HTTP 402“ / „traffic limit“ | Guthaben bzw. Abo bei Oxylabs fehlt |
-| Bright Data „nicht gesetzt“ | E-Mail-Adresse und Telefon kommen **nur** von Bright Data. Ist der Kanal E-Mail oder Telefon (A2), erst den Token eintragen lassen, dann weiter. Sonst dem Nutzer sagen, was fehlt: keine E-Mail und kein Telefon |
+| Bright Data „nicht gesetzt“ | Mit `OXYLABS_API_KEY` kommen E-Mail und Telefon meist schon aus dem Verkäuferprofil, Bright Data ist dann optional. Mit der älteren Oxylabs-API (Benutzer/Passwort) gilt: E-Mail-Adresse und Telefon kommen **nur** von Bright Data. Ist der Kanal E-Mail oder Telefon (A2), erst den Token eintragen lassen, dann weiter. Sonst dem Nutzer sagen, was fehlt: keine E-Mail und kein Telefon |
 | `python3: command not found` | Nutzer bitten, Python 3 von python.org zu installieren. Es wird erst für Phase 7 gebraucht, der Lauf kann schon starten |
 | Skael „nicht gesetzt“ | Dem Nutzer sagen, was dann fehlt: keine E-Mail-Prüfung, keine Website, Geschäftsführung und persönliche Anrede. **Will der Nutzer per E-Mail anschreiben (A2), ist der Schlüssel Pflicht**: erst eintragen lassen, dann weiter |
 
@@ -112,7 +119,7 @@ Ist die Anreicherung nicht sauber durchgelaufen, **nicht** in den Großlauf gehe
 
 ## Phase 3: Testlauf
 
-Mit den Einstellungen aus Phase 0, aber kleinem Ziel:
+Zuerst auf Updates prüfen (`python3 ../../../werkzeuge/update.py pruefen`, siehe Grundregeln). Dann mit den Einstellungen aus Phase 0, aber kleinem Ziel:
 
 ```bash
 KAMPAGNE=<name>-test ZIEL=20 BUDGET=<Faustregel × 1,5> <Filter …> node ../amazon_seller_scraper.mjs
@@ -129,7 +136,7 @@ Danach aus `report_<name>-test.json` lesen: `funnel`, `ausschluss`, `requests_je
 
 ## Phase 4: Großlauf
 
-Vorher Kosten nennen und die Bestätigung abwarten:
+Vorher auf Updates prüfen (wie in Phase 3), dann Kosten nennen und die Bestätigung abwarten:
 
 - `BUDGET = ZIEL × requests_je_lead × 1,2`
 - dazu Bright Data ZIEL × 1,5 USD je 1.000 und die Skael-Credits (ZIEL × Credits je Lead aus dem Testlauf).

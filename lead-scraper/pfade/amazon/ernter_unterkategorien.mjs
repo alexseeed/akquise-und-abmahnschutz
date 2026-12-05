@@ -17,8 +17,7 @@
  *   - every node is written once; the alias of its main category is carried over (i=<alias> URL)
  *
  * Run (in the same folder as the scraper run):
- *   OXYLABS_USER=... OXYLABS_PASS='...' node ernter_unterkategorien.mjs
- *   (OXYLABS_USERNAME / OXYLABS_PASSWORD are accepted as well)
+ *   node ernter_unterkategorien.mjs   (Oxylabs access from the .env: OXYLABS_API_KEY, or OXYLABS_USER + OXYLABS_PASS for the older API)
  *
  * API errors: same retry rule as the scraper (wiederholen.mjs, MAX_RETRIES attempts with exponential backoff);
  * a product that still fails is skipped, the count is printed at the end.
@@ -27,6 +26,7 @@ import { readFileSync, writeFileSync, existsSync, renameSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { abrufen, schlafen, ApiFehler } from "./wiederholen.mjs";
+import { oxylabsZugang, oxylabsAnfrage, oxylabsAntwort } from "./oxylabs.mjs";
 
 // optional .env (working folder first, then script folder); variables already set in the shell always win
 for (const d of [process.cwd(), dirname(fileURLToPath(import.meta.url))]) {
@@ -42,9 +42,7 @@ const fail = (m) => { console.error(`FEHLER: ${m}`); process.exit(1); };
 const num = (k, def, min = 0) => { const raw = String(env[k] ?? "").trim(); if (!raw) return def; const v = Number(raw.replace(/_/g, ""));
   if (!Number.isInteger(v) || v < min) fail(`${k}=${raw} ist ungültig (ganze Zahl ≥ ${min}, ohne Tausenderpunkt).`); return v; };
 
-const U = env.OXYLABS_USER ?? env.OXYLABS_USERNAME;
-const P = env.OXYLABS_PASS ?? env.OXYLABS_PASSWORD;
-const OX_URL = env.OXYLABS_URL || "https://realtime.oxylabs.io/v1/queries";
+const OXZ = oxylabsZugang(env);
 const KAMPAGNE = String(env.KAMPAGNE || "standard").trim();
 const STICHPROBE = num("STICHPROBE", 600);
 const MAX_JE_BEREICH = num("MAX_JE_BEREICH", 40, 1);
@@ -82,7 +80,7 @@ for (let i = 0; auswahl.length < STICHPROBE; i++) {
   if (!neu) break;
 }
 console.log(`Ernte Kategoriepfade: ${gratis.length} Produkte mit gespeichertem Pfad (0 Abfragen) + ${auswahl.length} Produktseiten abrufen (${bereiche.length} Bereiche) …`);
-if (auswahl.length && (!U || !P)) fail("Oxylabs-Zugang fehlt: OXYLABS_USER und OXYLABS_PASS setzen (oder OXYLABS_USERNAME / OXYLABS_PASSWORD).");
+if (auswahl.length && !OXZ) fail("Oxylabs-Zugang fehlt: OXYLABS_API_KEY in die .env eintragen (oder OXYLABS_USER und OXYLABS_PASS für die ältere Web Scraper API).");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class Lim { constructor(r) { this.rps = r; this.t = r; this.last = Date.now(); }
@@ -90,12 +88,12 @@ class Lim { constructor(r) { this.rps = r; this.t = r; this.last = Date.now(); }
 const lim = new Lim(RATE); let used = 0, STOP = null, fehlgeschlagen = 0;
 // retry rule: wiederholen.mjs. Access/quota errors stop the harvester, anything else only skips this product.
 async function ox(body) {
+  const { url, init } = oxylabsAnfrage(OXZ, body);
   try {
-    const a = await abrufen(OX_URL, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Basic " + Buffer.from(`${U}:${P}`).toString("base64") },
-      body: JSON.stringify(body) }, { label: "Oxylabs", maxVersuche: MAX_RETRIES, timeoutMs: 180000, schlafen: (ms) => schlafen(ms, () => !!STOP),
+    const a = await abrufen(url, init, { label: "Oxylabs", maxVersuche: MAX_RETRIES, timeoutMs: 180000, schlafen: (ms) => schlafen(ms, () => !!STOP),
       vorVersuch: async () => { if (STOP) throw new ApiFehler("gestoppt"); await lim.take(); },
       nachVersuch: (x) => { if (x.http >= 200 && x.http < 300) used += x.status ? Math.max(1, x.j?.results?.length ?? 1) : 1; } });
-    return a.j;
+    return oxylabsAntwort(a.j);
   } catch (e) {
     if (!(e instanceof ApiFehler)) throw e;
     if ([401, 402, 403].includes(e.status)) { STOP ??= `${e.message} — Zugangsdaten/Kontingent prüfen.`; return null; }
