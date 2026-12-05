@@ -811,8 +811,11 @@ def _check_python() -> None:
     if sys.version_info < (3, 10):
         raise SystemExit(
             f"Python 3.10 oder neuer nötig — gefunden: {sys.version.split()[0]}\n"
-            "macOS/Linux:  brew install python@3.12   bzw.  apt install python3.12\n"
-            "Danach denselben Befehl mit python3.12 statt python3 aufrufen."
+            "macOS: Installer von https://www.python.org/downloads/ laden, öffnen und\n"
+            "durchklicken (Mac-Passwort im Installer), danach Install Certificates.command\n"
+            "in /Applications/Python 3.x/ ausführen. Befehle danach über ./scraper.sh …\n"
+            "Windows: Python install manager von https://www.python.org/downloads/\n"
+            "(auch im Microsoft Store), Befehle danach mit py -m …"
         )
 
 

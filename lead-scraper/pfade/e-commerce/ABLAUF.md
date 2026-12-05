@@ -19,7 +19,7 @@ Der Pfad **findet keine Shops selbst**. Er prüft und reichert eine Liste an. Wo
 
 ## Phase 0 – Einrichtung (einmalig)
 
-0. `python3 --version` ausführen. Unter 3.10 jeden Befehl dieser Anleitung und der Builder mit `python3.12` statt `python3` aufrufen (macOS: `brew install python@3.12`). **Windows:** `py -3.12` statt `python3` (Installation: `winget install Python.Python.3.12`).
+0. `python3 --version` ausführen. Fehlt Python 3.10 oder neuer, anbieten, es zu installieren, und nach Zustimmung selbst erledigen — macOS: Installer von https://www.python.org/downloads/ laden, öffnen und durchklicken (Mac-Passwort im Installer), danach `Install Certificates.command` in `/Applications/Python 3.x/` ausführen; Windows: „Python install manager“ von https://www.python.org/downloads/ installieren (auch im Microsoft Store), Befehle danach mit `py -m …` statt `python3 -m …`.
 1. `cp .env.example .env` (Windows-Eingabeaufforderung: `copy .env.example .env`)
 2. Schlüssel eintragen lassen. Pflicht sind **Skael** (`eak_…`) und **OpenAI** (`sk-…`, Guthaben aufgeladen). **Findymail** ist optional: eigenes Abo, sucht die Geschäftsführer-Adresse, wenn Skael keine findet. `doctor` zeigt das Restguthaben.
    - **Schlüssel nie im Chat.** Der Nutzer öffnet `.env` in diesem Ordner selbst mit einem Texteditor und trägt die Schlüssel hinter `=` ein. Du zeigst `.env` nie an und gibst keine Schlüsselzeile aus; ob die Schlüssel stimmen, prüft `doctor`. Einstellungen wie `MIN_AVR_TRAFFIC` änderst du gezielt zeilenweise, ohne die Datei auszugeben.
