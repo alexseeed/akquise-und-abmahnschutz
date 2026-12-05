@@ -203,6 +203,67 @@ class UpdateHolenTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual((ls / "pfade" / "hinzu.txt").read_text(), "hinzu\n")
 
+    def test_abgebrochenes_update_laeuft_beim_naechsten_holen_durch(self):
+        tmp = self.tmp
+        alt = tmp / "alt"
+        ls = startpaket(alt, paket_basis(KUNDENDATEIEN))
+        neu_dateien = paket_basis(KUNDENDATEIEN)
+        neu_dateien["lead-scraper/VERSION"] = "2026-12-05\n"
+        neu_dateien["lead-scraper/pfade/dummy.txt"] = "neu\n"
+        neu_dateien["lead-scraper/pfade/hinzu.txt"] = "hinzu\n"
+        neu = tmp / "neu"
+        startpaket(neu, neu_dateien)
+        # Abgebrochenes Update: ein Teil der Dateien schon neu, MANIFEST noch alt.
+        (ls / "pfade" / "dummy.txt").write_text("neu\n")
+        (ls / "pfade" / "hinzu.txt").write_text("hinzu\n")
+
+        r = hole(ls, "holen", "--quelle", str(neu))
+
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((ls / "VERSION").read_text(), "2026-12-05\n")
+        self.assertEqual((ls / "pfade" / "dummy.txt").read_text(), "neu\n")
+        self.assertEqual((ls / "pfade" / "hinzu.txt").read_text(), "hinzu\n")
+        self.assertEqual((ls / "MANIFEST.sha256").read_bytes(),
+                         (neu / "lead-scraper" / "MANIFEST.sha256").read_bytes())
+
+    def test_kaputte_quell_zip_ergibt_exit_2_ohne_zu_schreiben(self):
+        tmp = self.tmp
+        alt = tmp / "alt"
+        ls = startpaket(alt, paket_basis(KUNDENDATEIEN))
+        kaputt = tmp / "kaputt.zip"
+        kaputt.write_bytes(b"<html>kein zip</html>")
+        vorher = schnappschuss(alt)
+
+        r = hole(ls, "holen", "--quelle", str(kaputt))
+
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("Nichts geändert", r.stdout)
+        self.assertEqual(schnappschuss(alt), vorher)
+
+    def test_symlink_am_paketpfad_bricht_ab_ohne_durchzuschreiben(self):
+        tmp = self.tmp
+        alt = tmp / "alt"
+        ls = startpaket(alt, paket_basis(KUNDENDATEIEN))
+        aussen = tmp / "aussen"
+        aussen.mkdir()
+        opfer = aussen / "opfer.txt"
+        opfer.write_bytes(b"draussen\n")
+        ziel = ls / "pfade" / "dummy.txt"
+        ziel.unlink()
+        ziel.symlink_to(opfer)
+        neu_dateien = paket_basis(KUNDENDATEIEN)
+        neu_dateien["lead-scraper/VERSION"] = "2026-12-05\n"
+        neu_dateien["lead-scraper/pfade/dummy.txt"] = "neu\n"
+        neu = tmp / "neu"
+        startpaket(neu, neu_dateien)
+
+        r = hole(ls, "holen", "--quelle", str(neu))
+
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn("dummy.txt", r.stdout)
+        self.assertTrue(ziel.is_symlink())
+        self.assertEqual(opfer.read_bytes(), b"draussen\n")
+
     def test_pruefen_offline_ergibt_exit_2(self):
         tmp = self.tmp
         alt = tmp / "alt"

@@ -196,6 +196,8 @@ def einspielen(quelle: Path, ziel: Path) -> dict:
         if not p.is_file() or p.is_symlink() or geschuetzt(rel) or rel.name == MANIFEST_NAME:
             continue
         t = ziel / rel
+        if t.is_symlink():
+            raise OSError(f"Symlink wird nicht geschrieben: {rel.as_posix()}")
         daten = p.read_bytes()
         if t.exists():
             if t.is_file() and t.read_bytes() == daten:
@@ -227,17 +229,30 @@ def einspielen_mit_manifest(wurzel: Path, vorher: str) -> int:
         if ist_skill_zip(rel):  # alte MANIFESTe listen sie noch; nie prüfen, nur schreiben
             continue
         t = ziel / rel
-        if t.is_file() and not t.is_symlink() and datei_hash(t) != h:
+        if t.is_symlink():
             geaendert.append(rel)
+            continue
+        if t.is_file():
+            lokal = datei_hash(t)
+            if lokal != h:
+                # Abgebrochenes Update: schon neue Inhalte gelten als unverändert.
+                q = quelle / rel
+                if not (q.is_file() and not q.is_symlink() and datei_hash(q) == lokal):
+                    geaendert.append(rel)
     for p in sorted(quelle.rglob("*")):  # neue Pfade: liegt hier schon anderes, nie überschreiben
         rel = p.relative_to(quelle)
         if not p.is_file() or p.is_symlink() or geschuetzt(rel) or rel.name == MANIFEST_NAME:
             continue
         rel_posix = rel.as_posix()
-        if rel_posix in erwartet or ist_skill_zip(rel_posix):
+        if rel_posix in erwartet:
             continue
         t = ziel / rel
-        if t.is_symlink() or (t.exists() and (not t.is_file() or t.read_bytes() != p.read_bytes())):
+        if t.is_symlink():
+            geaendert.append(rel_posix)
+            continue
+        if ist_skill_zip(rel_posix):
+            continue
+        if t.exists() and (not t.is_file() or t.read_bytes() != p.read_bytes()):
             geaendert.append(rel_posix)
     if geaendert:
         print("Nicht aktualisiert: Diese Paketdateien wurden hier geändert und würden überschrieben:")
@@ -247,7 +262,7 @@ def einspielen_mit_manifest(wurzel: Path, vorher: str) -> int:
     try:
         z = einspielen(quelle, ziel)
     except OSError as e:
-        print(f"Update nicht möglich: keine Schreibrechte im Paketordner ({e.strerror or e}). Mit der installierten Version weiterarbeiten.")
+        print(f"Update unvollständig, bitte erneut holen ({e.strerror or e}).")
         return 2
     manifest_uebernehmen(wurzel, ziel, teil)
     return bericht(z, vorher)
@@ -298,8 +313,13 @@ def cmd_holen(a) -> int:
             return 2
         with tempfile.TemporaryDirectory() as tmp:
             if q.is_file():
-                with zipfile.ZipFile(q) as zf:
-                    zf.extractall(tmp)
+                try:
+                    with zipfile.ZipFile(q) as zf:
+                        zf.extractall(tmp)
+                except zipfile.BadZipFile:
+                    print("Update nicht möglich: Die Quelle ist keine gültige ZIP-Datei. "
+                          "Nichts geändert. Der Lauf kann trotzdem starten.")
+                    return 2
                 wurzel = paketwurzel(Path(tmp))
             else:
                 wurzel = paketwurzel(q)
@@ -330,8 +350,13 @@ def cmd_holen(a) -> int:
         print(f"Download nicht möglich ({getattr(e, 'reason', e)}). Später erneut versuchen; der Lauf kann mit der installierten Version starten.")
         return 2
     with tempfile.TemporaryDirectory() as tmp:
-        with zipfile.ZipFile(io.BytesIO(daten)) as zf:
-            zf.extractall(tmp)
+        try:
+            with zipfile.ZipFile(io.BytesIO(daten)) as zf:
+                zf.extractall(tmp)
+        except zipfile.BadZipFile:
+            print("Update nicht möglich: Das heruntergeladene Paket ist keine gültige ZIP-Datei. "
+                  "Nichts geändert. Der Lauf kann trotzdem starten.")
+            return 2
         wurzel = paketwurzel(Path(tmp))
         if not wurzel:
             print("Das heruntergeladene Paket ist unvollständig (lead-scraper/SKILL.md fehlt). Nichts geändert.")
