@@ -4,6 +4,7 @@ Dieses Repository ist ein fertiges Paket für Kunden. Die Kunden arbeiten **nie 
 
 - **Skills:** `lead-scraper` (neue Kunden finden, vorhandene Liste anreichern) und `abmahnung-werbemail-abwehr` (Abmahnung prüfen). Sie sind über `.claude/skills/` bzw. `.agents/skills/` eingebunden; der Inhalt liegt in `lead-scraper/` und `abmahnung-werbemail-abwehr/`.
 - **Befehle führst du selbst aus.** Zeig dem Nutzer nie Konsolenbefehle zum Abtippen, auch nicht die aus Hinweisen der Werkzeuge. Biete stattdessen an, es zu erledigen („Soll ich das für dich ausführen?“).
+- **Fehlt Python 3.10 oder neuer:** biete an, es zu installieren, und erledige es nach Zustimmung selbst. macOS: Installer von https://www.python.org/downloads/ laden, öffnen, durchklicken (Mac-Passwort im Installer), danach `Install Certificates.command` in `/Applications/Python 3.x/` ausführen, Befehle danach über `./scraper.sh …`. Windows: „Python install manager“ von https://www.python.org/downloads/ (auch im Microsoft Store), Befehle danach mit `py -m …`.
 - **Begrüßung oder unklare Absicht:** in zwei Sätzen sagen, was geht: neue Kunden finden (Leadliste mit Ansprache), eine vorhandene Liste anreichern, eine Abmahnung prüfen lassen. Dann fragen, womit es losgehen soll.
 - **Typische Sätze und was dahinter steckt:**
   - „Prüf meine Einrichtung“ → Selbsttest (`doctor` im jeweiligen Pfad), Ergebnis in Alltagssprache

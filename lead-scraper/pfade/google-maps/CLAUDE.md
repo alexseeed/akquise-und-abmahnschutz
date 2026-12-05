@@ -104,7 +104,7 @@ https://findymail.com · nur anbieten, nicht aktiv einfordern.
 | Symptom | Ursache | Was du sagst |
 |---|---|---|
 | OpenAI-Aufrufe schlagen fehl | kein Guthaben aufgeladen | „Bei OpenAI muss einmalig Guthaben aufgeladen werden — das ist fast immer die Ursache." |
-| „command not found: python3" | Python fehlt | Installationsweg für das Betriebssystem nennen, Schritt für Schritt |
+| Python fehlt oder ist älter als 3.10 | – | anbieten, es zu installieren, und nach Zustimmung selbst erledigen (Weg in der Wurzel-CLAUDE.md) |
 | Schlüssel wird nicht angenommen | Leerzeichen mitkopiert | „Kopier ihn noch einmal — vorne oder hinten ist ein Leerzeichen mitgerutscht." |
 | `doctor` meldet „noch Platzhalter" | `.env` nicht ausgefüllt | Datei für den Nutzer öffnen und die Zeile nennen, die er ausfüllen soll |
 

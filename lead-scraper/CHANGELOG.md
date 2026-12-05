@@ -4,6 +4,7 @@ Neueste Einträge oben. Ein Eintrag je Änderung an Wissen, Pfaden oder Werkzeug
 
 ## 2026-12-05
 
+- **Fehlt Python 3.10 oder neuer: Claude bietet die Installation an.** Anlass: Kunden ohne Terminal sahen `brew install`-Hinweise, doch Homebrew fehlt auf neuen Macs. Was sich ändert: Die Hinweise in beiden CLIs, `scraper.sh` und der E-Commerce-Anleitung nennen den Installer von https://www.python.org/downloads/ (macOS: durchklicken, danach `Install Certificates.command`; Windows: „Python install manager“, Befehle mit `py -m …`); die Wurzel-`CLAUDE.md` sagt, es nach Zustimmung selbst zu erledigen.
 - **KI wieder standardmäßig über OpenAI.** Anlass: Seit dem 10.11. galt `LLM_PROVIDER=skael` als Standard, doch normale Skael-Schlüssel dürfen die Chat-API nicht nutzen (403 ohne `llm:invoke`) — neue Nutzer und alte `.env`-Dateien ohne `LLM_PROVIDER` scheiterten bei jedem KI-Schritt. Was sich ändert:
   - Ohne `LLM_PROVIDER` (oder leer) gilt `openai`; `LLM_PROVIDER=skael` bleibt als ausdrückliche Wahl.
   - `.env.example`: Pflicht-Block mit `SKAEL_API_KEY`, `OPENAI_API_KEY` und `LLM_PROVIDER=openai`.

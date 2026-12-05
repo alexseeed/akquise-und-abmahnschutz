@@ -7,5 +7,5 @@ for py in python3.13 python3.12 python3.11 python3.10 python3; do
     exec "$py" -m scraper "$@"
   fi
 done
-echo "Python 3.10 oder neuer fehlt. macOS: brew install python@3.12" >&2
+echo "Python 3.10 oder neuer fehlt. macOS: Installer von https://www.python.org/downloads/ laden, öffnen und durchklicken (Mac-Passwort im Installer), danach Install Certificates.command in /Applications/Python 3.x/ ausführen. Windows: Python install manager von https://www.python.org/downloads/ (auch im Microsoft Store)." >&2
 exit 1
