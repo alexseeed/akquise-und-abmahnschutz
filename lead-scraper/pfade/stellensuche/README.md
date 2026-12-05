@@ -15,4 +15,4 @@ Der zweite Recruiting-Weg findet Firmen über Google Maps und liest die offene S
 | `../google-maps/scraper/stellen.py` | Anfragen und Antworten je Portal, Filter, Stellentext-Bereinigung |
 | `../google-maps/prompts/` | `groessen_check.txt`, `jobtitel_normalisierung.txt`, `personalisierung_stellenanzeige.txt` (branchenneutral); branchengenaue Opener in `beispiele/` |
 
-Voraussetzungen: Python ≥ 3.10, Skael (die KI läuft standardmäßig über Skael; „nur Stellenliste“ braucht keine KI). Hintergrund, Grenzen und Recht: `../../wissen/18_pfad-stellensuche.md`.
+Voraussetzungen: Python ≥ 3.10, Skael und OpenAI (die KI läuft standardmäßig über OpenAI; „nur Stellenliste“ braucht keine KI). Hintergrund, Grenzen und Recht: `../../wissen/18_pfad-stellensuche.md`.

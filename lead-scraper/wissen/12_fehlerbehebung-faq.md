@@ -47,7 +47,7 @@ Weil Name oder Geschlecht nicht sicher genug waren. Eine falsche persönliche An
 | Problem | Ursache | Lösung |
 |---|---|---|
 | „Diese Kampagne enthält schon einen Lauf vom Typ …“ | eine Kampagne hat immer nur eine Art (Google Maps, Recruiting oder Stellensuche) | eigene Kampagne anlegen: `./scraper.sh neue-kampagne <name>` |
-| `run` verlangt einen OpenAI-Schlüssel | `LLM_PROVIDER=openai` oder `DOMAINSUCHE=openai` ist gesetzt | Schlüssel eintragen oder die Einstellung zurücknehmen; Standard ist die KI über Skael |
+| `run` verlangt einen OpenAI-Schlüssel | die KI-Stufen laufen über OpenAI (Standard) | Schlüssel mit Guthaben eintragen; nur bei `LLM_PROVIDER=skael` läuft die KI über Skael (Schlüssel braucht `llm:invoke`) |
 | Recruiting: kaum Firmen mit Stelle | gesuchte Berufe passen nicht (`--berufe`), oder die Stellen stehen nur auf externen Bewerberportalen | Berufe prüfen; branchengenauen Stellen-Prompt aus `pfade/google-maps/prompts/beispiele/` in die Kampagne kopieren; `KARRIERE_SEITEN` erhöhen; oder den Weg über die Jobportale nehmen (`18`) |
 | Recruiting: passende Firmen fehlen in Liste 1/2 | keine offene Stelle erkannt, NK-Strecke aus | stehen in Liste 4. Mit `NK_ON=true` in `kampagne.env` (oder `init … --nk`), dann `run --stage 3d` und `--stage 4`, bekommen sie einen Satz zur Website |
 | Opener nennt einen Bereich statt eines Berufs | die Stelle auf der Website heißt nur „Logistik“ o. Ä. | Stichprobe; branchengenaue Opener-Fassung aus `prompts/beispiele/` in die Kampagne kopieren |

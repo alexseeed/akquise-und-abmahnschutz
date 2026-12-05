@@ -11,7 +11,7 @@
 
 | Pfad | Pflicht | Optional |
 |---|---|---|
-| **Google Maps** | Python ≥ 3.10; **Skael** (`SKAEL_API_KEY`, beginnt mit `eak_`); die KI-Schritte laufen standardmäßig über Skael (Schlüssel braucht `llm:invoke`) | **OpenAI** (`OPENAI_API_KEY`, beginnt mit `sk-`, **Guthaben vorher aufladen**) – Pflicht nur bei `LLM_PROVIDER=openai` oder `DOMAINSUCHE=openai`; Findymail (`FINDYMAIL_API_KEY`) als zweiter E-Mail-Finder |
+| **Google Maps** | Python ≥ 3.10; **Skael** (`SKAEL_API_KEY`, beginnt mit `eak_`); **OpenAI** (`OPENAI_API_KEY`, beginnt mit `sk-`, **Guthaben vorher aufladen**) für die KI-Schritte (Standard) | Skael-KI wahlweise (`LLM_PROVIDER=skael`, Schlüssel braucht `llm:invoke`); Findymail (`FINDYMAIL_API_KEY`) als zweiter E-Mail-Finder |
 | **Amazon** | Node.js ≥ 18; **Oxylabs** Web Scraper API (`OXYLABS_USER` / `OXYLABS_PASS`, API-Nutzer, nicht der Dashboard-Login); Python 3 nur für den Sperrlisten-Abgleich; bei E-Mail-Versand zusätzlich **Skael** (`SKAEL_API_KEY`) für die E-Mail-Prüfung | **Bright Data** (`BRIGHTDATA_TOKEN`) für E-Mail, Telefon, Register; Skael auch für Website, Geschäftsführung, Anrede (DE/AT/CH) |
 | **Recruiting** (Firmen-Website) | wie Google Maps: Python ≥ 3.10, **Skael** (auch für die KI-Schritte) | wie Google Maps |
 | **Stellensuche** (Jobportale) | Python ≥ 3.10, **Skael** (auch für die KI-Schritte); „nur Stellenliste“ braucht gar keine KI | wie Google Maps |

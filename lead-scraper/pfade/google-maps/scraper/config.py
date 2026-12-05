@@ -85,7 +85,7 @@ _MODELL_STANDARD = {
 
 
 def _modell(rolle: str) -> str:
-    anbieter = os.environ.get("LLM_PROVIDER", "skael").strip().lower()
+    anbieter = (os.environ.get("LLM_PROVIDER") or "").strip().lower() or "openai"
     wert = os.environ.get(f"MODEL_{rolle}") or (
         os.environ.get(f"OPENAI_MODEL_{rolle}") if anbieter == "openai" else "")
     return wert or _MODELL_STANDARD.get(anbieter, _MODELL_STANDARD["openai"])[rolle]
@@ -122,10 +122,10 @@ class Config:
     openai_base_url: str = field(default_factory=lambda: os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"))
 
     # --- KI-Anbieter ----------------------------------------------------
-    # skael (Standard): OpenAI-kompatible Schnittstelle von Skael, abgerechnet in Skael-Credits,
+    # openai (Standard): direkt bei OpenAI (OPENAI_API_KEY, optional OPENAI_API_KEY_FALLBACK).
+    # skael: OpenAI-kompatible Schnittstelle von Skael, abgerechnet in Skael-Credits,
     #   ohne die Rate-Limits einzelner ChatGPT-Konten. Der Schlüssel braucht die Fähigkeit llm:invoke.
-    # openai: direkt bei OpenAI (OPENAI_API_KEY, optional OPENAI_API_KEY_FALLBACK).
-    llm_provider: str = field(default_factory=lambda: os.environ.get("LLM_PROVIDER", "skael").strip().lower())
+    llm_provider: str = field(default_factory=lambda: (os.environ.get("LLM_PROVIDER") or "").strip().lower() or "openai")
 
     # --- Modelle --------------------------------------------------------
     # MODEL_* gilt für den gewählten Anbieter. Die alten OPENAI_MODEL_* werden weiter gelesen.

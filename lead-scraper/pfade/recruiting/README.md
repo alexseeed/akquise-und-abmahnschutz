@@ -17,4 +17,4 @@ Der zweite Recruiting-Weg holt konkrete Anzeigen aus Jobportalen (Indeed, Stepst
 | `../google-maps/prompts/` | `stellenanalyse.txt`, `jobtitel_normalisierung.txt`, `personalisierung_stellenanzeige.txt`, `personalisierung_website.txt` (branchenneutral); branchengenaue Fassungen in `beispiele/` |
 | `referenzen/clay-vorlage.md` | Herkunft: das ausgelesene Clay-Workbook |
 
-Voraussetzungen: wie Google Maps (Python ≥ 3.10, Skael; die KI läuft standardmäßig über Skael). Hintergrund, Grenzen und Recht: `../../wissen/05_pfad-recruiting.md`.
+Voraussetzungen: wie Google Maps (Python ≥ 3.10, Skael und OpenAI; die KI läuft standardmäßig über OpenAI). Hintergrund, Grenzen und Recht: `../../wissen/05_pfad-recruiting.md`.

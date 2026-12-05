@@ -20,7 +20,7 @@ und konkrete Anzeigen aus Jobportalen (`stellensuche`, `docs/08_STELLENSUCHE.md`
 ```bash
 cd <projektverzeichnis>
 
-# 1. Eigene Zugänge in .env eintragen: SKAEL_API_KEY (OPENAI_API_KEY nur bei LLM_PROVIDER=openai)
+# 1. Eigene Zugänge in .env eintragen: SKAEL_API_KEY und OPENAI_API_KEY (Standard: KI über OpenAI)
 python3 -m scraper doctor
 
 # 2. ICP-Prompt bauen (siehe docs/00_ANLEITUNG.md) und ablegen
@@ -145,7 +145,7 @@ Benötigt werden:
 | Variable | Wofür | Pflicht |
 |---|---|---|
 | `SKAEL_API_KEY` | alle Scraping- und Anreicherungs-Endpunkte | ✅ |
-| `OPENAI_API_KEY` | KI-Schritte, nur bei `LLM_PROVIDER=openai` bzw. `DOMAINSUCHE=openai` (Standard: Skael-KI) | optional |
+| `OPENAI_API_KEY` | KI-Schritte (Standard: OpenAI; nur bei `LLM_PROVIDER=skael` läuft die KI über Skael) | ✅ |
 | `FINDYMAIL_API_KEY` | Fallback-Mailfinder | optional |
 
 `.env`, `data/` und `exports/` stehen in `.gitignore`.

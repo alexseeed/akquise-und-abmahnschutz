@@ -67,7 +67,7 @@ Wenn der Kanal E-Mail ist, **einmal** kurz die Versand-Checkliste anbieten: klar
 
 | Pfad | Anleitung für dich | Voraussetzungen |
 |---|---|---|
-| Google Maps | `pfade/google-maps/CLAUDE.md` (Bedienung) und `pfade/google-maps/docs/00_ANLEITUNG.md` (Durchlauf) | Python ≥ 3.10, Skael-Zugang (die KI läuft standardmäßig über Skael); OpenAI nur bei `LLM_PROVIDER=openai` oder `DOMAINSUCHE=openai`, dann mit aufgeladenem Guthaben |
+| Google Maps | `pfade/google-maps/CLAUDE.md` (Bedienung) und `pfade/google-maps/docs/00_ANLEITUNG.md` (Durchlauf) | Python ≥ 3.10, Skael-Zugang und OpenAI-Zugang mit aufgeladenem Guthaben (die KI läuft standardmäßig über OpenAI); Skael-KI wahlweise mit `LLM_PROVIDER=skael` (Schlüssel braucht `llm:invoke`) |
 | Amazon-Seller | `pfade/amazon/ABLAUF.md` | Node.js ≥ 18, Oxylabs-Zugang (Pflicht); Bright Data für Kontaktdaten; Skael für E-Mail-Prüfung (Pflicht bei E-Mail-Versand), Website und Geschäftsführung. Zugänge in `pfade/amazon/.env` |
 | Eigene Firmenliste | `pfade/amazon/ABLAUF.md`, Abschnitt „Sonderfall“ | CSV mit Firmenname, ideal mit Ort, Land und HR-Nummer; Node.js ≥ 18, Skael-Zugang |
 | E-Commerce | `pfade/e-commerce/ABLAUF.md` | Shop-Liste als CSV (Firmenname und/oder Website), Python ≥ 3.10, Zugänge Skael und OpenAI. Erkennt das Shopsystem nicht selbst: Wer nur z. B. Shopware will, braucht eine Liste mit Shopsystem-Spalte. Beta: erster echter Testlauf steht aus. Beides dem Nutzer vor der Pfad-Bestätigung sagen |

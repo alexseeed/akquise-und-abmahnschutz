@@ -5,7 +5,7 @@ Zielgruppenneutrale Version für alle Kunden. Jede Zielgruppe ist eine **Kampagn
 **Schnellstart:** den Paketordner in Claude Code oder Codex öffnen und sagen: *„Ich will neue Kunden finden.“* Claude legt die Kampagne an, hilft beim Skael-Zugang und macht erst einen Testlauf. Ein Terminal brauchst du nicht; die Befehle führt Claude selbst aus (technische Details für die KI: `pfade/google-maps/CLAUDE.md`, `kampagnen/_vorlage/README.md`, gemessene Kosten in `wissen/15_learnings-…`).
 
 **Standard:**
-- Alle KI-Schritte laufen über Skael (`LLM_PROVIDER=skael`), OpenAI ist optional. Der Skael-Schlüssel braucht dafür die Fähigkeit `llm:invoke`, die Skael in der Beta auf Anfrage freischaltet.
+- Alle KI-Schritte laufen standardmäßig über OpenAI. Skael-KI wahlweise mit `LLM_PROVIDER=skael`; der Skael-Schlüssel braucht dafür die Fähigkeit `llm:invoke` (Skael-Dashboard → Organisation → API-Keys, nur Organisations-Admins).
 - Die Domainsuche für Firmen ohne Website ist aus.
 
 ---

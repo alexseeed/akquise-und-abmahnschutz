@@ -38,7 +38,7 @@ Kennt der Nutzer nur die **Branche** der Firmen („Speditionen, die einstellen�
 ## Phase 1 – Kampagne anlegen und Voraussetzungen
 
 1. `./scraper.sh neue-kampagne <name>` (z. B. `fahrer-bw`).
-2. `.env` im Projektordner: `SKAEL_API_KEY`. Die KI-Schritte (Größen-Check, Jobtitel, Opener) laufen standardmäßig über Skael. Ein `OPENAI_API_KEY` ist nur nötig, wenn `LLM_PROVIDER=openai` oder `DOMAINSUCHE=openai` gesetzt ist. „Nur Stellenliste“ braucht gar keine KI.
+2. `.env` im Projektordner: `SKAEL_API_KEY` und `OPENAI_API_KEY` (mit Guthaben). Die KI-Schritte (Größen-Check, Jobtitel, Opener) laufen standardmäßig über OpenAI; Skael-KI wahlweise mit `LLM_PROVIDER=skael` (Schlüssel braucht `llm:invoke`). „Nur Stellenliste“ braucht gar keine KI.
 3. `kampagne.env` ausfüllen: `DO_VIDEO_TITLE=false`; `ABSATZ_EINLEITUNG` leer lassen (der Opener beginnt selbst mit „ich habe gesehen, …“), `ABSATZ_FOLGESATZ` und `ABSATZ_STANDARD` wie gewohnt; `KATEGORIE_NORMALFALL` löschen oder leeren.
 4. `prompts/pain_kategorie.*` und `prompts/personalisierung.txt` der Vorlage braucht die Stellensuche nicht; löschen. Ohne Prüfprofil `icp.txt` einfach unverändert lassen: eine Vorlage mit `[[Platzhaltern]]` übernimmt `stellensuche` nicht.
 5. Sperrliste ladbar (`doctor`, Zeile „Community-Sperrliste“). Sonst bricht der Export ab.

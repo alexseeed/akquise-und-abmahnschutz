@@ -630,7 +630,7 @@ Einzige Quelle für offene Stellen ist hier die **Website der Firma**. Stellen a
 | **Opener** | Jobtitel normalisieren, dann ein Satz: „ich habe gesehen, dass Sie gerade jemanden als [Rolle] suchen, der [1–2 echte Anforderungen] mitbringt.“ Ohne echte Anforderungen endet der Satz nach „suchen.“ – keine Floskeln | KI |
 | Versandfertig | E-Mail **und** Jobtitel **und** Opener (RC) bzw. E-Mail und Satz zur Website (NK) | – |
 
-Die KI läuft standardmäßig über Skael (`LLM_PROVIDER=skael`), wahlweise über OpenAI.
+Die KI läuft standardmäßig über OpenAI, wahlweise über Skael (`LLM_PROVIDER=skael`; der Schlüssel braucht `llm:invoke`).
 
 ## Was die Prompts können müssen
 
@@ -1317,7 +1317,7 @@ Abmahnung als PDF in Claude legen: *„Ich habe diese Abmahnung wegen einer Werb
 
 | Pfad | Pflicht | Optional |
 |---|---|---|
-| **Google Maps** | Python ≥ 3.10; **Skael** (`SKAEL_API_KEY`, beginnt mit `eak_`); die KI-Schritte laufen standardmäßig über Skael (Schlüssel braucht `llm:invoke`) | **OpenAI** (`OPENAI_API_KEY`, beginnt mit `sk-`, **Guthaben vorher aufladen**) – Pflicht nur bei `LLM_PROVIDER=openai` oder `DOMAINSUCHE=openai`; Findymail (`FINDYMAIL_API_KEY`) als zweiter E-Mail-Finder |
+| **Google Maps** | Python ≥ 3.10; **Skael** (`SKAEL_API_KEY`, beginnt mit `eak_`); **OpenAI** (`OPENAI_API_KEY`, beginnt mit `sk-`, **Guthaben vorher aufladen**) für die KI-Schritte (Standard) | Skael-KI wahlweise (`LLM_PROVIDER=skael`, Schlüssel braucht `llm:invoke`); Findymail (`FINDYMAIL_API_KEY`) als zweiter E-Mail-Finder |
 | **Amazon** | Node.js ≥ 18; **Oxylabs** Web Scraper API (`OXYLABS_USER` / `OXYLABS_PASS`, API-Nutzer, nicht der Dashboard-Login); Python 3 nur für den Sperrlisten-Abgleich; bei E-Mail-Versand zusätzlich **Skael** (`SKAEL_API_KEY`) für die E-Mail-Prüfung | **Bright Data** (`BRIGHTDATA_TOKEN`) für E-Mail, Telefon, Register; Skael auch für Website, Geschäftsführung, Anrede (DE/AT/CH) |
 | **Recruiting** (Firmen-Website) | wie Google Maps: Python ≥ 3.10, **Skael** (auch für die KI-Schritte) | wie Google Maps |
 | **Stellensuche** (Jobportale) | Python ≥ 3.10, **Skael** (auch für die KI-Schritte); „nur Stellenliste“ braucht gar keine KI | wie Google Maps |
@@ -1469,7 +1469,7 @@ Weil Name oder Geschlecht nicht sicher genug waren. Eine falsche persönliche An
 | Problem | Ursache | Lösung |
 |---|---|---|
 | „Diese Kampagne enthält schon einen Lauf vom Typ …“ | eine Kampagne hat immer nur eine Art (Google Maps, Recruiting oder Stellensuche) | eigene Kampagne anlegen: `./scraper.sh neue-kampagne <name>` |
-| `run` verlangt einen OpenAI-Schlüssel | `LLM_PROVIDER=openai` oder `DOMAINSUCHE=openai` ist gesetzt | Schlüssel eintragen oder die Einstellung zurücknehmen; Standard ist die KI über Skael |
+| `run` verlangt einen OpenAI-Schlüssel | die KI-Stufen laufen über OpenAI (Standard) | Schlüssel mit Guthaben eintragen; nur bei `LLM_PROVIDER=skael` läuft die KI über Skael (Schlüssel braucht `llm:invoke`) |
 | Recruiting: kaum Firmen mit Stelle | gesuchte Berufe passen nicht (`--berufe`), oder die Stellen stehen nur auf externen Bewerberportalen | Berufe prüfen; branchengenauen Stellen-Prompt aus `pfade/google-maps/prompts/beispiele/` in die Kampagne kopieren; `KARRIERE_SEITEN` erhöhen; oder den Weg über die Jobportale nehmen (`18`) |
 | Recruiting: passende Firmen fehlen in Liste 1/2 | keine offene Stelle erkannt, NK-Strecke aus | stehen in Liste 4. Mit `NK_ON=true` in `kampagne.env` (oder `init … --nk`), dann `run --stage 3d` und `--stage 4`, bekommen sie einen Satz zur Website |
 | Opener nennt einen Bereich statt eines Berufs | die Stelle auf der Website heißt nur „Logistik“ o. Ä. | Stichprobe; branchengenaue Opener-Fassung aus `prompts/beispiele/` in die Kampagne kopieren |
@@ -1756,7 +1756,7 @@ Messung über den Kontostand vor und nach jedem Schritt (Bamberg + Passau, 62 fe
   - Clay sucht Domains mit Claygent (gpt-4o-mini bzw. gemini-2.5-flash-lite) und rechnet über Clay-Credits ab.
   - Clay erzeugt den Einstiegssatz mit gpt-4o-mini in einem einzigen Aufruf.
 - Telefon- und LinkedIn-Anreicherung sind in Clay eingebaut, aber abgeschaltet.
-- **Vorgabe für das Paket:** Alle KI-Schritte und die Domainsuche laufen standardmäßig über Skael, weil die Rate-Limits einzelner ChatGPT-Konten oft nicht reichen. OpenAI bleibt als optionaler Schalter.
+- **Vorgabe für das Paket (seit 05.12.2026):** Alle KI-Schritte laufen standardmäßig über OpenAI; Skael-KI bleibt als ausdrückliche Wahl (`LLM_PROVIDER=skael`), weil normale Skael-Schlüssel die Chat-API nicht nutzen dürfen (Fähigkeit `llm:invoke`, nur Organisations-Admins). Die Domainsuche für Firmen ohne Website ist aus.
 
 ---
 

@@ -27,7 +27,7 @@ Kennt der Nutzer den **Beruf**, aber nicht die Branche der Firmen („alle, die 
 ## Phase 1 – Kampagne anlegen und Voraussetzungen
 
 1. `./scraper.sh neue-kampagne <name>` (z. B. `spedition-bw`).
-2. `.env` im Projektordner: `SKAEL_API_KEY`. Die KI-Schritte laufen standardmäßig über Skael. Ein `OPENAI_API_KEY` ist nur nötig, wenn `LLM_PROVIDER=openai` oder `DOMAINSUCHE=openai` gesetzt ist.
+2. `.env` im Projektordner: `SKAEL_API_KEY` und `OPENAI_API_KEY` (mit Guthaben). Die KI-Schritte laufen standardmäßig über OpenAI; Skael-KI wahlweise mit `LLM_PROVIDER=skael` (Schlüssel braucht `llm:invoke`).
 3. `kampagne.env` der Kampagne ausfüllen. Für Recruiting:
    - `DO_VIDEO_TITLE=false` (der Pfad schreibt keine Videotitel).
    - `ABSATZ_EINLEITUNG` leer lassen – der Opener beginnt selbst mit „ich habe gesehen, …“. `ABSATZ_FOLGESATZ` = Überleitung zum Angebot, `ABSATZ_STANDARD` = Absatz für Leads ohne Satz.
