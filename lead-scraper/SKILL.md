@@ -33,6 +33,7 @@ Alles Wissen steht in `wissen/` (Startpunkt: `wissen/00_INDEX.md`). Lies dort na
   - Amazon nur für amazon.de. Geschäftsführung und Website gibt es dort praktisch nur für Firmen aus DE/AT/CH.
   - Fundquoten und Fehlerquoten offen nennen (`wissen/03`, `wissen/04`).
 - **Kosten vor jedem großen Lauf nennen** und die Bestätigung abwarten. Immer erst ein Testlauf.
+- **Vor jedem Testlauf und Großlauf auf Updates prüfen** (Abschnitt „Updates“ unten).
 
 ## Schritt 1 – Arbeitsordner klären
 
@@ -84,6 +85,25 @@ Der Pfad übernimmt die Antworten aus der Auftragsdatei. Er fragt nur nach, was 
 - **E-Commerce:** Shop-Liste, Shopsystem, Mindestgröße, Shop-Profil, Mailtext und Personalisierung – Liste und Fragen in `pfade/e-commerce/ABLAUF.md`, Phase 1. Gestartet wird erst, wenn alles geklärt ist.
 
 Google Maps, Recruiting und Stellensuche laufen im selben Programm (`pfade/google-maps/`), jede Zielgruppe als eigene Kampagne (`./scraper.sh --kampagne <name> …`).
+
+## Updates vor jedem Testlauf und Großlauf (jeder Pfad)
+
+Das Paket wird laufend verbessert. Vor jedem Testlauf und jedem Großlauf, im Ordner `lead-scraper/` (Windows: `py` statt `python3`):
+
+```bash
+python3 werkzeuge/update.py pruefen
+```
+
+| Ergebnis | Was du tust |
+|---|---|
+| Exit 0, „Aktuell“ | Lauf starten. |
+| Exit 10, „Update verfügbar“ | Dem Nutzer in einem Satz sagen, dass du die neue Version holst, dann `python3 werkzeuge/update.py holen`. Danach den obersten Eintrag in `CHANGELOG.md`, diese Datei und die Anleitung des Pfads (`ABLAUF.md` bzw. `CLAUDE.md`) neu lesen, die Vorprüfung des Pfads wiederholen und erst dann starten. Neue Einstellungen nur nutzen, wenn sie zum Auftrag passen. |
+| Exit 3, „lokale Änderungen“ | Nichts erzwingen. Dem Nutzer sagen, welche Paketdateien geändert wurden, und mit der installierten Version weiterarbeiten. |
+| Exit 2, „nicht möglich“ | Mit der installierten Version starten (offline, kein Python, Paket in einem anderen Git-Repository). Kurz erwähnen. |
+
+- **Nie während eines Laufs aktualisieren.** Läuft ein Scraper oder eine Anreicherung, erst beenden lassen.
+- **Was das Update ersetzt:** nur Paketdateien. `.env`-Dateien, `arbeit/`, `auftraege/`, `data/`, `exports/`, `faelle/`, `node_modules/` und eigene Kampagnen bleiben unverändert. Wurde eine Paketdatei hier geändert, bricht das Update ab (Exit 3), statt zu überschreiben. Ein Git-Klon wird per `git pull` aktualisiert.
+- **Update als ZIP bekommen:** `python3 werkzeuge/update.py holen --quelle <Pfad zum ZIP>`.
 
 ## Schritt 4 – Abschluss (jeder Pfad)
 
