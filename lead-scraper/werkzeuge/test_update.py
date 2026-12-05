@@ -166,6 +166,41 @@ class UpdateHolenTests(unittest.TestCase):
         self.assertIn("neu herunterladen", r.stdout)
         self.assertEqual(schnappschuss(alt), vorher)
 
+    def test_neuer_pfad_lokal_abweichend_bricht_ab(self):
+        tmp = self.tmp
+        alt = tmp / "alt"
+        ls = startpaket(alt, paket_basis(KUNDENDATEIEN))
+        neu_dateien = paket_basis(KUNDENDATEIEN)
+        neu_dateien["lead-scraper/VERSION"] = "2026-12-05\n"
+        neu_dateien["lead-scraper/pfade/hinzu.txt"] = "neu\n"
+        neu = tmp / "neu"
+        startpaket(neu, neu_dateien)
+        # Lokal liegt schon eine abweichende Datei am neuen Pfad (nicht im lokalen MANIFEST).
+        (ls / "pfade" / "hinzu.txt").write_text("lokal abweichend\n")
+        vorher = schnappschuss(alt)
+
+        r = hole(ls, "holen", "--quelle", str(neu))
+
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertIn("hinzu.txt", r.stdout)
+        self.assertEqual(schnappschuss(alt), vorher)
+
+    def test_neuer_pfad_bytegleich_laeuft_durch(self):
+        tmp = self.tmp
+        alt = tmp / "alt"
+        ls = startpaket(alt, paket_basis(KUNDENDATEIEN))
+        neu_dateien = paket_basis(KUNDENDATEIEN)
+        neu_dateien["lead-scraper/VERSION"] = "2026-12-05\n"
+        neu_dateien["lead-scraper/pfade/hinzu.txt"] = "hinzu\n"
+        neu = tmp / "neu"
+        startpaket(neu, neu_dateien)
+        (ls / "pfade" / "hinzu.txt").write_text("hinzu\n")
+
+        r = hole(ls, "holen", "--quelle", str(neu))
+
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((ls / "pfade" / "hinzu.txt").read_text(), "hinzu\n")
+
     def test_pruefen_offline_ergibt_exit_2(self):
         tmp = self.tmp
         alt = tmp / "alt"
@@ -188,6 +223,19 @@ class PaketstandTests(unittest.TestCase):
         ziel, _ = up.ziel_und_teil()
         self.assertEqual((up.LS / "MANIFEST.sha256").read_text(encoding="utf-8"),
                          up.manifest_text(ziel))
+
+    def test_manifest_ohne_skill_zips(self):
+        text = (HIER.parent / "MANIFEST.sha256").read_text(encoding="utf-8")
+        for zeile in text.splitlines():
+            rel = zeile.partition(" ")[2].strip()
+            self.assertFalse(rel.startswith("skills/") and rel.endswith(".zip"), rel)
+
+    def test_zip_manifest_bytegleich(self):
+        wurzel = HIER.parent.parent  # Paketwurzel
+        with zipfile.ZipFile(wurzel / "skills" / "lead-scraper.zip") as zf:
+            innen = zf.read("lead-scraper/MANIFEST.sha256")
+        aussen = (wurzel / "lead-scraper" / "MANIFEST.sha256").read_bytes()
+        self.assertEqual(innen, aussen)
 
     def test_kein_fremder_repo_name(self):
         nadel = "".join(["mainof", "rengar"]).encode("utf-8")  # join: kein Literal, kein Konstanten-Folding

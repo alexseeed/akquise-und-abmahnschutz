@@ -17,7 +17,9 @@ holen:
   * Sonst (aus einem ZIP entpackt): die neueste Fassung herunterladen und die Dateien des Pakets ersetzen.
     Ist nur der Skill installiert (ohne README.md und abmahnung-werbemail-abwehr/ daneben), nur den Ordner lead-scraper/.
     Vorher vergleicht holen jede installierte Paketdatei mit lead-scraper/MANIFEST.sha256: Wurde eine
-    geändert, wird nichts geschrieben (Exit 3, die Dateien werden genannt). Gelöscht wird nichts.
+    geändert, wird nichts geschrieben (Exit 3, die Dateien werden genannt). Liegt an einem Pfad,
+    den erst die neue Fassung mitbringt, schon eine andere Datei, zählt das auch als geändert
+    (byte-gleich ist ok). Gelöscht wird nichts.
     Nie angefasst werden .env-Dateien, arbeit/, auftraege/, data/, exports/, faelle/, node_modules/,
     eigene Kampagnen und alles, was nicht zum Paket gehört.
 
@@ -121,6 +123,14 @@ def geschuetzt(rel: Path) -> bool:
     return False
 
 
+def ist_skill_zip(rel_posix: str) -> bool:
+    """Gebaute Artefakte (skills/*.zip): nie ins MANIFEST, nie auf Änderung prüfen.
+
+    Die ZIPs enthalten ihrerseits das MANIFEST — beides zugleich könnte nie stimmen.
+    Beim Update werden sie wie jede Paketdatei geschrieben (einspielen)."""
+    return rel_posix.startswith("skills/") and rel_posix.endswith(".zip")
+
+
 def datei_hash(p: Path) -> str:
     h = hashlib.sha256()
     with p.open("rb") as f:
@@ -134,6 +144,8 @@ def manifest_text(ziel: Path) -> str:
     for p in sorted(ziel.rglob("*")):
         rel = p.relative_to(ziel)
         if not p.is_file() or p.is_symlink() or geschuetzt(rel) or rel.name == MANIFEST_NAME:
+            continue
+        if ist_skill_zip(rel.as_posix()):
             continue
         zeilen.append(f"{datei_hash(p)}  {rel.as_posix()}")
     return "".join(z + "\n" for z in zeilen)
@@ -212,9 +224,21 @@ def einspielen_mit_manifest(wurzel: Path, vorher: str) -> int:
         return 3
     geaendert = []
     for rel, h in erwartet.items():
+        if ist_skill_zip(rel):  # alte MANIFESTe listen sie noch; nie prüfen, nur schreiben
+            continue
         t = ziel / rel
         if t.is_file() and not t.is_symlink() and datei_hash(t) != h:
             geaendert.append(rel)
+    for p in sorted(quelle.rglob("*")):  # neue Pfade: liegt hier schon anderes, nie überschreiben
+        rel = p.relative_to(quelle)
+        if not p.is_file() or p.is_symlink() or geschuetzt(rel) or rel.name == MANIFEST_NAME:
+            continue
+        rel_posix = rel.as_posix()
+        if rel_posix in erwartet or ist_skill_zip(rel_posix):
+            continue
+        t = ziel / rel
+        if t.is_symlink() or (t.exists() and (not t.is_file() or t.read_bytes() != p.read_bytes())):
+            geaendert.append(rel_posix)
     if geaendert:
         print("Nicht aktualisiert: Diese Paketdateien wurden hier geändert und würden überschrieben:")
         print("\n".join("  " + r for r in geaendert[:20]))
