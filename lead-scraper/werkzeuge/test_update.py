@@ -6,6 +6,8 @@ Die Update-Läufe arbeiten in Temp-Ordnern: ein installiertes Paket und eine neu
 Fassung als Ordner, geholt mit `holen --quelle <ordner>`. Nur der letzte Test liest
 das echte Repo (MANIFEST aktuell? kein fremder Repo-Name?).
 """
+from __future__ import annotations
+
 import hashlib
 import importlib.util
 import shutil
