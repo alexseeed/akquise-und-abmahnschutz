@@ -12,7 +12,7 @@ Dieser Ordner ist ein Arbeitsprojekt zum Aufbau von B2B-Leadlisten. Inhaltlich g
 | `pfade/recruiting/` | Recruiting über die Firmen-Website: Firmen aus Google Maps, offene Stelle auf der eigenen Website/Karriereseite erkennen; Anleitung `ABLAUF.md`, Code und Prompts im Programm `pfade/google-maps/` |
 | `pfade/stellensuche/` | Recruiting über Jobportale: konkrete Anzeigen aus Indeed, Stepstone, Arbeitsagentur, Kununu; Anleitung `ABLAUF.md`, Code und Prompts im Programm `pfade/google-maps/` |
 | `pfade/e-commerce/` | Python-Projekt: Nachbau des Clay-Workbooks ECOM 2.0 (Shop-Liste prüfen und anreichern); eigene `CLAUDE.md` und `ABLAUF.md` (Phase 1: Anforderungen klären), Builder für Shop-Profil und Mailtext in `prompts/` |
-| `pfade/videoseiten/` | nach dem Scrape: Video je Lead (Skael), eigene Landingpage im Branding des Nutzers, Hostinger-Server, Versandliste; Ablauf `ABLAUF.md`, Werkzeuge in `werkzeuge/`, Zugänge in `pfade/videoseiten/.env` |
+| `pfade/videoseiten/` | nach dem Scrape: Video je Lead (Skael oder selbst gerendert auf dem eigenen Server), eigene Landingpage im Branding des Nutzers, Hostinger-Server, Versandliste; Ablauf `ABLAUF.md`, Werkzeuge in `werkzeuge/`, Zugänge in `pfade/videoseiten/.env` |
 | `pfade/_vorlage/` | Pflichtenheft für neue Pfade |
 | `werkzeuge/` | `sperrliste_abgleich.py` für jede CSV, `update.py` (vor jedem Testlauf und Großlauf: neue Version prüfen und holen, siehe `SKILL.md`), `wissen_pruefen.py` für die Wissensbibliothek, `fehler_melden.py` meldet Fehler an Agentur Consulting |
 
