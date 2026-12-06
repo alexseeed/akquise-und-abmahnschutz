@@ -132,6 +132,7 @@ Ergebnis `…_mit_landingpage.csv` mit den Spalten „Landingpage“ und „Vors
 - **Datenlöschungen** (wöchentlich oder auf Nachfrage): `scp -i arbeit/ssh/id_ed25519 -o UserKnownHostsFile=arbeit/ssh/known_hosts root@<ip>:/srv/daten/widersprueche.jsonl arbeit/<k>/` und `python3 werkzeuge/versandliste.py loeschungen --datei arbeit/<k>/widersprueche.jsonl --leads <leads>_mit_video.json`. Die Adressen im Mailtool sperren und `python3 -m scraper --kampagne <k> blockliste-import ../videoseiten/arbeit/<k>/datenloeschungen.csv` im Ordner `pfade/google-maps/`. Die Seite selbst ist dann schon gelöscht.
 - **Auswertung:** `ereignisse.jsonl` (Seitenaufrufe, Klicks; beim Weg selbst rendern auch `video_75`) und beim Weg Skael `skael.jsonl` (Videoverlauf) auf dieselbe Weise holen und in Sätzen zusammenfassen: wie viele Seiten geöffnet, Videos gestartet, zu 75 % gesehen, Termin-Klicks.
 - Seiten verschwinden nach 90 Tagen von selbst, selbst gerenderte Videos mit ihnen.
+- **Renderer aktualisieren:** in `render/Dockerfile` den Tag des Playwright-Images anheben (passend zur Version in `render/package.json`) und `hostinger.py einrichten … --render` erneut ausführen.
 
 ## G – Rechner oder Formular mit Weiterleitung (optional)
 

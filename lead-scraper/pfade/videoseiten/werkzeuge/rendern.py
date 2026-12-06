@@ -63,7 +63,9 @@ def remote(name: str) -> str:
 
 def docker_optionen(name: str) -> str:
     # Runs as the page user, so rendered files belong to "seiten" like the pages themselves.
+    # AC-Abweichung: Container gehärtet (keine Capabilities, keine neuen Privilegien, PID-Limit).
     return (f"--user \"$(id -u seiten):$(id -g seiten)\" --shm-size=1g --memory=3g "
+            f"--cap-drop=ALL --security-opt=no-new-privileges --pids-limit=512 "
             f"-v {remote(name)}:/arbeit -v {h.SEITEN_ZIEL}:/seiten")
 
 
