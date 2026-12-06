@@ -544,7 +544,7 @@ export class Renderer {
       await writeFile(list, segments.map(segment => `file '${segment.replaceAll("'", "'\\''")}'`).join('\n'));
       await mediaCommand([...FFMPEG, '-f', 'concat', '-safe', '0', '-i', list, '-i', path.join(cache, 'audio.m4a'), '-map', '0:v:0', '-map', '1:a:0', '-c', 'copy', '-t', String(durationSec), '-movflags', '+faststart', partial]);
       await validateRender(partial, campaign, durationSec);
-      ensureDir(outDir);
+      // AC-Abweichung: outDir wird hier nicht angelegt (gelöschte Seiten nie neu anlegen); cmdTest legt --aus selbst an.
       await renderPoster(partial, path.join(runDir, 'poster.jpg'), durationSec);
       await renderMailGif(partial, path.join(runDir, 'vorschau.gif'));
       // video.mp4 last: its presence marks a finished lead (a re-run skips it).
