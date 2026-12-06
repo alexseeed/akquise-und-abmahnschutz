@@ -6,6 +6,7 @@ import email.message
 import importlib.util
 import io
 import json
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -223,6 +224,17 @@ class AaaaTest(Basis):
         code, text = self.ausfuehren(["dns", "--domain", "kunde.de", "--name", "angebot", "--ip", "203.0.113.10", "--ipv6", "xyz"])
         self.assertEqual(code, 1)
         self.assertIn("keine IPv6-Adresse", text)
+
+    # AC-Abweichung: IPv4-gemappte Adressen verwerfen (macOS-Fehlalarm, Review-Auflage PR #14).
+    def test_ipv4_gemappte_werden_verworfen(self):
+        def eintrag(ip):
+            return (socket.AF_INET6, socket.SOCK_STREAM, 6, "", (ip, 0, 0, 0))
+        gemappt = [eintrag("::ffff:1.2.3.4")]
+        gemischt = gemappt + [eintrag("2001:db8::10")]
+        with mock.patch.object(hostinger.socket, "getaddrinfo", return_value=gemappt):
+            self.assertEqual(hostinger.aaaa_eintraege("ohne-aaaa.example"), set())
+        with mock.patch.object(hostinger.socket, "getaddrinfo", return_value=gemischt):
+            self.assertEqual(hostinger.aaaa_eintraege("x.example"), {"2001:db8::10"})
 
     def test_aaaa_pruefen(self):
         ok, text = hostinger.aaaa_pruefen("a.kunde.de", "2001:db8::10", set())

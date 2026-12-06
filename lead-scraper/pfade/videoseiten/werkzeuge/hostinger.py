@@ -518,8 +518,14 @@ def https_holen(url: str, methode: str = "GET", daten: bytes | None = None):
 
 def aaaa_eintraege(domain: str) -> set[str]:
     try:
-        return {str(ipaddress.IPv6Address(info[4][0].split("%")[0]))
-                for info in socket.getaddrinfo(domain, None, socket.AF_INET6, socket.SOCK_STREAM)}
+        adressen = set()
+        for info in socket.getaddrinfo(domain, None, socket.AF_INET6, socket.SOCK_STREAM):
+            ip = ipaddress.IPv6Address(info[4][0].split("%")[0])
+            # AC-Abweichung: IPv4-gemappte Adressen verwerfen (macOS liefert sie bei Domains ohne
+            # AAAA, status meldete dann fälschlich ein fremdes AAAA).
+            if ip.ipv4_mapped is None:
+                adressen.add(str(ip))
+        return adressen
     except (OSError, ValueError):
         return set()
 
