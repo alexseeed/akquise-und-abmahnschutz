@@ -35,6 +35,12 @@ class ServerTest(unittest.TestCase):
         seite = root / "seiten" / "v" / cls.sid
         seite.mkdir(parents=True)
         (seite / ".meta.json").write_text(json.dumps({"externe_id": "X1"}), encoding="utf-8")
+        # AC-Abweichung: eigene Seiten für die Rechner-Begrenzung (Rate-Limit-Tests teilen den Server).
+        cls.sid2, cls.sid3 = "C" * 22, "D" * 22
+        for sid, ext in ((cls.sid2, "X2"), (cls.sid3, "X3")):
+            p = root / "seiten" / "v" / sid
+            p.mkdir(parents=True)
+            (p / ".meta.json").write_text(json.dumps({"externe_id": ext}), encoding="utf-8")
         cls.daten = root / "daten"
         cls.port = freier_port()
 
@@ -127,17 +133,33 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post("/api/rechner", json.dumps({"seiten_id": self.sid, "daten": daten}).encode()), 202)
         self.assertEqual(self.post("/api/rechner", json.dumps({"seiten_id": "B" * 22, "daten": daten}).encode()), 404)
         self.assertEqual(self.post("/api/rechner", json.dumps({"seiten_id": self.sid, "daten": [1]}).encode()), 400)
+        # AC-Abweichung: nur eigene Einträge zählen (Rate-Limit-Tests teilen sich diesen Server).
         for _ in range(50):
-            if self.empfangen:
+            eigene = [e for e in self.empfangen if e.get("seiten_id") == self.sid]
+            if eigene:
                 break
             time.sleep(0.1)
-        self.assertEqual(len(self.empfangen), 1)
-        eintrag = self.empfangen[0]
+        self.assertEqual(len(eigene), 1)
+        eintrag = eigene[0]
         self.assertEqual((eintrag["art"], eintrag["seiten_id"], eintrag["externe_id"], eintrag["daten"]),
                          ("rechner", self.sid, "X1", daten))
         gespeichert = "".join(p.read_text(encoding="utf-8") for p in self.daten.glob("*.jsonl"))
         self.assertIn('"rechner"', gespeichert)
         self.assertNotIn("test@lead.example", gespeichert)     # content is only forwarded
+
+    # AC-Abweichung: Rechner-Weiterleitung begrenzt (Review-Auflage PR #14).
+    def test_rechner_body_ueber_4kb_gibt_413(self):
+        self.assertEqual(self.post("/api/rechner", b"x" * 4097), 413)
+        self.assertEqual(self.post("/api/rechner", b"x" * 4096), 400)   # Grenze gilt, JSON bleibt Pflicht
+        self.assertEqual(self.post("/api/m", b"x" * 4097), 400)         # globale Grenze unverändert
+
+    def test_rechner_hoechstens_zehn_je_stunde(self):
+        body = json.dumps({"seiten_id": self.sid2, "daten": {"a": 1}}).encode()
+        for i in range(10):
+            self.assertEqual(self.post("/api/rechner", body), 202, f"Anfrage {i + 1}")
+        self.assertEqual(self.post("/api/rechner", body), 429)
+        fremd = json.dumps({"seiten_id": self.sid3, "daten": {"a": 1}}).encode()
+        self.assertEqual(self.post("/api/rechner", fremd), 202)
 
 
 if __name__ == "__main__":

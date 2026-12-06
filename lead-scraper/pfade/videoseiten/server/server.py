@@ -44,6 +44,25 @@ PORT = int(os.environ.get("PORT", "8080"))
 SEITEN_ID_RE = re.compile(r"^[A-Za-z0-9]{22}$")
 EREIGNISSE = {"seite_geoeffnet", "video_geklickt", "video_75", "ohne_video", "stimme_geklickt", "termin_geklickt", "widerspruch"}
 MAX_BODY = 64 * 1024
+# AC-Abweichung: /api/rechner ist enger begrenzt (kleine Formulardaten, kein Missbrauch für Spam).
+RECHNER_MAX_BODY = 4096
+RECHNER_PRO_STUNDE = 10
+RECHNER_FENSTER = 3600
+_rechner_zeiten: dict[str, list[float]] = {}
+_rechner_sperre = threading.Lock()
+
+
+def rechner_erlaubt(sid: str) -> bool:
+    """Höchstens RECHNER_PRO_STUNDE Weiterleitungen je Seite pro rollierender Stunde (im Speicher)."""
+    grenze = time.time() - RECHNER_FENSTER
+    with _rechner_sperre:
+        zeiten = [t for t in _rechner_zeiten.get(sid, []) if t > grenze]
+        if len(zeiten) >= RECHNER_PRO_STUNDE:
+            _rechner_zeiten[sid] = zeiten
+            return False
+        zeiten.append(time.time())
+        _rechner_zeiten[sid] = zeiten
+        return True
 
 # Notification to MELDUNG_URL: sent in a background thread so the visitor's request is answered at once.
 # Short retry on purpose (server, standard library only, no queue): 3 attempts, 5 s timeout each,
@@ -136,6 +155,9 @@ class Handler(BaseHTTPRequestHandler):
         return self.rfile.read(laenge)
 
     def do_POST(self) -> None:  # noqa: N802
+        # AC-Abweichung: Rechner-Daten sind klein (sonst 413); die globale Grenze MAX_BODY bleibt.
+        if self.path == "/api/rechner" and int(self.headers.get("Content-Length") or 0) > RECHNER_MAX_BODY:
+            return self.antwort(413)
         roh = self.lesen()
         if roh is None:
             return self.antwort(400)
@@ -166,6 +188,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.antwort(404)
         if not isinstance(daten, dict):
             return self.antwort(400)
+        # AC-Abweichung: höchstens 10 Weiterleitungen je Seite pro Stunde (sonst 429).
+        if not rechner_erlaubt(sid):
+            return self.antwort(429)
         meta = json.loads((p / ".meta.json").read_text(encoding="utf-8"))
         anhaengen("ereignisse.jsonl", {"zeit": jetzt(), "seiten_id": sid, "ereignis": "rechner"})
         melden({"art": "rechner", "zeit": jetzt(), "seiten_id": sid, "externe_id": meta.get("externe_id"), "daten": daten},
