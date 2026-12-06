@@ -129,6 +129,24 @@ class EigenesVideoTest(unittest.TestCase):
             with self.assertRaises(Exception):
                 rendern.name_pruefen(schlecht)
 
+    # AC-Abweichung: alte Seitenvorlage erkennen (Review-Auflage PR #14).
+    def test_alte_vorlage_ohne_video_datei(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            alt = (HIER / "vorlage" / "index.html").read_text(encoding="utf-8").replace("LEAD.video_datei", "LEAD.video_url")
+            assert "LEAD.video_datei" not in alt
+            (tmp / "index.html").write_text(alt, encoding="utf-8")
+            (tmp / "leads.json").write_text(json.dumps(LEADS[:1]), encoding="utf-8")
+            basis = [sys.executable, str(HIER / "server" / "generator.py"), "--vorlage", str(tmp / "index.html"),
+                     "--leads", str(tmp / "leads.json"), "--ziel", str(tmp / "seiten"),
+                     "--basis", "https://angebot.kunde.example", "--probe"]
+            r = subprocess.run([*basis, "--eigenes-video"], capture_output=True, text=True)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("älter", r.stderr)
+            self.assertFalse((tmp / "seiten").exists())   # nichts geschrieben
+            r = subprocess.run(basis, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)   # Weg Skael läuft mit alter Vorlage
+
     # AC-Abweichung: Abbruch bei voller Platte (Review-Auflage PR #14).
     def test_status_platte_voll(self):
         status = {"gesamt": 3, "fertig": 1, "offen": 2, "fehler": {}, "fertige": ["A" * 22],

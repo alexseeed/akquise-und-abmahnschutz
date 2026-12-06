@@ -157,6 +157,10 @@ def fetch_thumbnail(url: str, target: Path) -> str:
 def build(args: argparse.Namespace) -> int:
     template = Path(args.vorlage).read_text(encoding="utf-8")
     check_template(template, args.probe)
+    # AC-Abweichung: Vorlage ohne eigenes Video ablehnen, bevor irgendetwas geschrieben wird.
+    if args.eigenes_video and "LEAD.video_datei" not in template:
+        sys.exit("Diese Seitenvorlage ist älter als ‚Videos selbst rendern‘ und kann kein eigenes Video "
+                 "abspielen. Vorlage neu aus vorlage/index.html übernehmen (ABLAUF.md, Teil A) oder den Weg Skael nutzen.")
     leads = json.loads(Path(args.leads).read_text(encoding="utf-8"))
     ziel = Path(args.ziel)
     (ziel / "v").mkdir(parents=True, exist_ok=True)
