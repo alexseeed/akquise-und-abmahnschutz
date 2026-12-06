@@ -179,12 +179,12 @@ Antwortmöglichkeiten für C1:
 
 ## Block V – Persönliches Video (nur wenn A2 „Video“ enthält)
 
-Nach dem Scrape bekommt jeder Lead ein eigenes Video und eine eigene Seite (`16_videoseiten.md`). Hier nur klären, was sich nicht ablesen lässt.
+Nach dem Scrape bekommt jeder Lead ein eigenes Video und eine eigene Seite (`16_videoseiten.md`). Ob die Videos bei Skael oder selbst auf dem eigenen Server gerendert werden, fragst du erst nach dem Scrape (`pfade/videoseiten/ABLAUF.md`, „Weg wählen“). Nennt der Nutzer den Weg schon hier, trag ihn ein. Hier nur klären, was sich nicht ablesen lässt.
 
 | # | Frage | Beispiel | Wofür |
 |---|---|---|---|
-| V1 | „Hast du in Skael schon ein Video für diese Zielgruppe aufgenommen?“ | „Wenn nicht, zeige ich dir nach der Leadsuche Schritt für Schritt, wie das geht.“ | Kampagne, Anleitung `pfade/videoseiten/anleitungen/01_…` |
-| V2 | „Jedes Video kostet bei bis zu 2 Minuten Länge 11 Cent. Ist das für alle Leads in Ordnung?“ | „Bei 500 Leads sind das 55 €.“ | Budget, Videolänge |
+| V1 | „Hast du schon ein Video für diese Zielgruppe aufgenommen, in Skael oder als eigene Videodatei?“ | „Wenn nicht, zeige ich dir nach der Leadsuche Schritt für Schritt, wie das geht.“ | Kampagne bzw. Grundvideo, Anleitung `pfade/videoseiten/anleitungen/01_…` (Skael) oder `07_…` (selbst rendern) |
+| V2 | Nur wenn der Nutzer schon Skael nennt: „Jedes Video kostet bei bis zu 2 Minuten Länge 11 Cent. Ist das für alle Leads in Ordnung?“ | „Bei 500 Leads sind das 55 €.“ | Budget, Videolänge |
 
 ## Block L – Eigene Landingpage (nur wenn A2 „Video“ enthält)
 
@@ -260,7 +260,7 @@ Länder (D1): DE, AT, CH
 Ausschlüsse (D2): Konzerne, Ketten
 Ansprechpartner (D3): Geschäftsführung, info@ als Reserve
 Menge/Budget (D4): ca. 500 Kontakte, Testlauf zuerst
-Video (V1–V2): Skael-Kampagne „…“ / noch aufnehmen; Kosten bestätigt
+Video (V1–V2): Weg Skael / selbst rendern / nach dem Scrape fragen; Skael-Kampagne „…“ bzw. Grundvideo vorhanden / noch aufnehmen; Kosten bestätigt (nur Skael)
 Landingpage (L1–L7): www.…, Domain bei …, Ansprechpartner …, Termin …, Stimmen …, Sie/du, Mailtool …
 Offene Punkte: –
 ```
@@ -1774,7 +1774,7 @@ Messung über den Kontostand vor und nach jedem Schritt (Bamberg + Passau, 62 fe
 
 Für jeden Lead mit Website:
 
-1. ein **persönliches Video** bei Skael: das Grundvideo des Nutzers, in dem die Website des Leads eingeblendet wird,
+1. ein **persönliches Video**: das Grundvideo des Nutzers, in dem die Website des Leads eingeblendet wird. Es entsteht entweder bei Skael oder selbst gerendert auf dem eigenen Server (Abschnitt „Selbst rendern“),
 2. eine **eigene Seite** unter `https://angebot.<domain-des-nutzers>/v/<zufällige-kennung>/` im Branding des Nutzers: persönliche Überschrift, Video, Angebot, Kundenstimmen, Fragen, Termin-Knopf, Datenschutz-Information,
 3. eine **Versandliste** mit dem Link zur Seite und einem Vorschaubild für die Mail.
 
@@ -1785,10 +1785,10 @@ Die Seite ist bis zum Klick auf Abspielen gesperrt: Man sieht nur Überschrift, 
 | Schritt | Agent | Nutzer |
 |---|---|---|
 | Branding, Impressum, Texte | liest die Website, schlägt vor, baut die Seite | bestätigt, liefert Foto und Termin-Link |
-| Grundvideo | prüft die Kampagne (Aufnahme, Länge, Screenshot-Teil) | nimmt das Video in Skael auf (`anleitungen/01_…`) |
-| Videos je Lead | legt an, wartet, führt zusammen | sagt Ja zu den Kosten, sieht das Testvideo an |
+| Grundvideo | prüft die Kampagne (Aufnahme, Länge, Screenshot-Teil) | nimmt das Video in Skael auf (`anleitungen/01_…`) bzw. beim Selbst-Rendern als Videodatei (`anleitungen/07_…`) |
+| Videos je Lead | legt an, wartet, führt zusammen; beim Selbst-Rendern startet er den Renderer auf dem Server | Skael: sagt Ja zu den Kosten. Beide Wege: sieht das Testvideo an |
 | Server | richtet alles per Hostinger-API ein | kauft den VPS, erzeugt den API-Schlüssel (`anleitungen/02_…`) |
-| Domain | setzt den Eintrag, wenn die Domain bei Hostinger liegt | sonst den A-Record beim eigenen Anbieter (`anleitungen/03_dns.md`) |
+| Domain | setzt A- und AAAA-Eintrag, wenn die Domain bei Hostinger liegt | sonst beide Einträge beim eigenen Anbieter (`anleitungen/03_dns.md`) |
 | Versand | erstellt die Liste mit Links | importiert ins Mailtool (`anleitungen/06_mailtool.md`), passt die Datenschutzerklärung an (`anleitungen/05_…`) |
 
 ## Kosten
@@ -1802,6 +1802,8 @@ Die Seite ist bis zum Klick auf Abspielen gesperrt: Man sieht nur Überschrift, 
 | Hostinger VPS KVM 1 | ab 5,49 €/Monat im Aktionszeitraum, Verlängerung 11,99 €/Monat (Stand 2026-10) | hostinger.com |
 
 Beispiel: 500 Leads mit einem 1:50-Minuten-Video = 55.000 Credits = 55 €. Mit 2:16 Minuten wären es 82,50 €.
+
+Selbst gerendert kostet ein Video nichts extra; es fällt nur der VPS an, den beide Wege brauchen.
 
 ## Vorlage
 
@@ -1827,13 +1829,37 @@ Beispiel: 500 Leads mit einem 1:50-Minuten-Video = 55.000 Credits = 55 €. Mit 
 
 **Branding:** `branding.py` liest Farben, Schriften und Logo von der Website, lädt die Schriften als Dateien herunter (nie per Link einbinden) und schreibt sie in die Kopie. Vor dem Klick lädt die Seite nichts von Dritten.
 
+## Selbst rendern
+
+Statt Skael erzeugt ein Renderer auf dem eigenen VPS die Videos (`pfade/videoseiten/render/`, gesteuert mit `werkzeuge/rendern.py`, Ablauf Teil R in `ABLAUF.md`). Je Lead öffnet er die Website in einem Browser ohne Anmeldung und ohne Cookie-Zustimmung (bekannte Cookie-Banner werden nur ausgeblendet), nimmt sie als ganze Seite auf und legt das Grundvideo des Nutzers als runden Ausschnitt darüber.
+
+- **Ergebnis je Lead:** `video.mp4`, `poster.jpg` (Standbild für den Player) und `vorschau.gif` (Vorschaubild mit Abspiel-Knopf für die Mail), direkt im Ordner der Seite auf dem Server. Die Seite spielt das Video selbst ab; nichts kommt von Dritten.
+- **Kosten:** keine je Video. Ein KVM 1 reicht; mehr Leistung verkürzt nur die Wartezeit.
+- **Dauer:** auf dem Server nacheinander, standardmäßig eins nach dem anderen (`--parallel` bis 4, sinnvoll erst ab KVM 2). Die echte Dauer je Video misst `rendern.py test`; daraus schätzt das Werkzeug die Dauer für die Liste.
+- **Datenschutz:** Lead-Daten verlassen den Server nicht. Der Server ruft nur die öffentliche Website des Leads auf.
+- **Grenzen:** Websites, die nicht antworten, Server-Zugriffe sperren oder leer bleiben, bekommen kein Video; der Lead fällt aus der Versandliste (`status --ergebnis`). Inhalte, die erst nach Cookie-Zustimmung erscheinen, fehlen im Video.
+- **Auswertung:** Ereignisse `video_geklickt` und `video_75` (zu drei Vierteln gesehen) in der eigenen Messung, keine Skael-Webhooks.
+
+**`campaign.json`** (im Ordner des Grundvideos; fehlt sie, legt `rendern.py kampagne` den Standard an, das Format ist mit dem ac-video-kit kompatibel):
+
+| Feld | Bedeutung | Standard |
+|---|---|---|
+| `baseVideo` | Dateiname des Grundvideos im selben Ordner; genau eine Video- und eine Tonspur | die eine Videodatei im Ordner |
+| `output` | `width`, `height` (gerade Zahlen), `fps` (bis 60), `videoBitrateKbps` (500–8000) | 1280 × 720, 25, 3000 |
+| `bubble` | `corner` (`bottom-right`, `bottom-left`, `top-right`, `top-left`), `diameterPct` (Anteil der Bildhöhe), `marginPct`, `shadowBlurPx`, `shadowOpacity` | unten rechts, 24, 3, 12, 0,3 |
+| `pages` | Szenen nacheinander, je `start` und `end` in Sekunden und ein `type` | eine Szene `website` über die ganze Länge |
+
+Szenen-Typen: `website` (Website des Leads), `image` (Bild aus dem Ordner, `src`, optional `header` als festes Kopfbild), `url` (eine feste Adresse, gleich für alle Leads, z. B. die eigene Website). Optional `scroll`: Liste von `[start, ende, pixel]` relativ zum Szenenbeginn, z. B. `[[0, 10, 0], [10, 40, 2500]]` = zehn Sekunden stehen, dann 2.500 Pixel nach unten. Ohne `scroll` läuft die Seite gleichmäßig von oben bis unten durch.
+
+Regeln: Szenen schließen lückenlos an und beginnen bei 0. Grenzen fallen auf ganze Bilder (bei 25 Bildern/s Vielfache von 0,04 s). Die letzte Szene endet bei der Länge des Grundvideos (±0,1 s). `rendern.py kampagne` prüft das und meldet Fehler.
+
 ## Datenschutz und Versand (Kurzfassung)
 
-- **An Skael** gehen nur Vorname, Firma, Domain, Website und die interne Kennung. Skael zeigt alles Übergebene ohne Anmeldung auf der Videoseite an, deshalb nie E-Mail oder Telefon.
+- **An Skael** (nur Weg Skael) gehen nur Vorname, Firma, Domain, Website und die interne Kennung. Skael zeigt alles Übergebene ohne Anmeldung auf der Videoseite an, deshalb nie E-Mail oder Telefon.
 - **Link-Kennung:** 22 zufällige Zeichen, nicht der Skael-Token, nie Name oder Firma in der Adresse.
 - **Datenschutz-Information nach Art. 14 DSGVO** steht auf jeder Seite: Verantwortlicher, Daten, Quelle, Zweck, Speicherdauer. Die Quelle ist bewusst allgemein gehalten („Impressum … sowie weitere öffentlich zugängliche Quellen“, dazu `erfasst_am`). `quelle` und `quelle_url` aus dem Lead-Format bleiben intern als Nachweis und landen nie auf der Seite. Die Rechte stehen nur in der Datenschutzerklärung, nicht auf der Seite, und die Seite nennt keine IP-Übertragung (beides steht in der Datenschutzerklärung).
 - **„Keine weiteren Nachrichten – Datenlöschung vornehmen“:** löscht die Seite sofort und meldet die Kennung an den Server. Der Nutzer sperrt die Adresse im Mailtool und im Scraper (`ABLAUF.md`, Teil F).
-- **Datenschutzerklärung des Nutzers** muss die Videoseiten, Skael und den Server nennen (`anleitungen/05_datenschutzerklaerung.md`).
+- **Datenschutzerklärung des Nutzers** muss die Videoseiten, den Server und beim Weg Skael auch Skael nennen (`anleitungen/05_datenschutzerklaerung.md`).
 - **Versand:** persönlich, mit klarem Absender, Abmeldeweg und Datenschutzhinweis (`08_versand-und-recht.md`). Keine Rechtsberatung.
 
 ---
