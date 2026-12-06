@@ -12,6 +12,7 @@ Neueste Einträge oben. Ein Eintrag je Änderung an Wissen, Pfaden oder Werkzeug
 - **AAAA-Eintrag wird mitgeprüft.** Ein AAAA-Eintrag, der nicht auf die IPv6 des VPS zeigt, verhindert das HTTPS-Zertifikat. `hostinger.py dns --ipv6` setzt A und AAAA, `status` und die Einrichtung warnen bei fremdem AAAA. `anleitungen/03_dns.md` um den AAAA-Eintrag ergänzt.
 - **Rechner oder Formular mit Weiterleitung (optional).** `/api/rechner` leitet Ergebnisse an `RECHNER_WEBHOOK_URL` weiter (z. B. n8n oder Make des Nutzers) und speichert selbst nur das Ereignis. Ablauf in `ABLAUF.md`, Teil G; Datenschutz-Baustein in `anleitungen/05_…`.
 - Hostinger-Kauf über den Empfehlungslink in `anleitungen/02_hostinger-vps.md`. Interview-Block V setzt Skael nicht mehr voraus.
+- Kunden-Fassung: Renderer gegen Zugriffe auf interne Adressen gesichert, Container gehärtet, Abbruch bei voller Platte, Rechner-Weiterleitung begrenzt, AAAA-Fehlalarm auf macOS behoben, alte Seitenvorlage wird erkannt.
 
 ## 2026-12-05 (Amazon: Platzhalter-Marken)
 
