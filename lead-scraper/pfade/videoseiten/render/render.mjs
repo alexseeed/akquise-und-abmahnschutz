@@ -17,6 +17,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, mkdirSync } from 'node:fs';
 import { copyFile, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import dns from 'node:dns';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,6 +85,36 @@ export function safeHttpUrl(value) {
   }
   if (net.isIPv6(host) && (host === '::1' || host === '::' || /^f[cd]/.test(host) || /^fe[89ab]/.test(host) || host.startsWith('::ffff:'))) return false;
   return true;
+}
+
+// AC-Abweichung: SSRF-Schutz für jede Anfrage des Browsers (iframes, Ressourcen, JS-Navigation),
+// nicht nur für die Start-URL. privateAdresse und anfrageErlaubt sind neu, safeHttpUrl unverändert.
+// shortcut: DNS-Rebinding bleibt möglich (Chromium löst selbst noch einmal auf), Firewall-Regel auf dem VPS gegen private Ziele des Containers später.
+const PRIVAT = new net.BlockList();
+for (const [netz, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16], ['198.18.0.0', 15]]) PRIVAT.addSubnet(netz, bits, 'ipv4');
+PRIVAT.addAddress('::', 'ipv6');
+PRIVAT.addAddress('::1', 'ipv6');
+PRIVAT.addSubnet('fc00::', 7, 'ipv6');
+PRIVAT.addSubnet('fe80::', 10, 'ipv6');
+
+export function privateAdresse(ip) {
+  const version = net.isIP(ip);
+  if (!version) return false;
+  return PRIVAT.check(ip, version === 4 ? 'ipv4' : 'ipv6');
+}
+
+export async function anfrageErlaubt(url, lookup = dns.promises.lookup) {
+  if (process.env.ALLOW_PRIVATE_WEBSITES === '1') return true;
+  let parsed;
+  try { parsed = new URL(url); } catch { return false; }
+  if (parsed.protocol === 'data:' || parsed.protocol === 'blob:') return true;
+  if (!safeHttpUrl(url)) return false;
+  const host = parsed.hostname.replace(/^\[|\]$/g, '');
+  if (net.isIP(host)) return !privateAdresse(host);
+  let adressen;
+  try { adressen = await lookup(host, { all: true }); } catch { return false; }
+  if (!Array.isArray(adressen) || adressen.length === 0) return false;
+  return !adressen.some(eintrag => privateAdresse(eintrag.address));
 }
 
 export function validateCampaign(c, durationSec) {
@@ -213,6 +244,20 @@ export class Screenshotter {
       const browser = await this.getBrowser();
       // Some sites answer the default HeadlessChrome user agent with an empty body.
       const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, serviceWorkers: 'block', locale: 'de-DE', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });
+      // AC-Abweichung: jede Anfrage des Browsers gegen private Ziele prüfen (SSRF-Schutz), WebSockets sperren.
+      if (process.env.ALLOW_PRIVATE_WEBSITES !== '1') {
+        const adressen = new Map();
+        const lookup = (host, optionen) => {
+          if (!adressen.has(host)) adressen.set(host, dns.promises.lookup(host, optionen));
+          return adressen.get(host);
+        };
+        await context.route('**/*', async route => {
+          let ok = false;
+          try { ok = await anfrageErlaubt(route.request().url(), lookup); } catch { ok = false; }
+          await (ok ? route.continue() : route.abort('blockedbyclient')).catch(() => {});
+        });
+        await context.routeWebSocket(/.*/, ws => ws.close());
+      }
       const deadline = Date.now() + this.timeoutMs;
       const remaining = () => { const ms = deadline - Date.now(); if (ms <= 0) throw new RenderError('render_failed'); return ms; };
       let timer;
@@ -221,7 +266,8 @@ export class Screenshotter {
         return await Promise.race([(async () => {
           const page = await context.newPage();
           const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: remaining() }).catch(error => {
-            if (/net::ERR_(NAME_NOT_RESOLVED|CONNECTION_\w+|ADDRESS_UNREACHABLE|NETWORK_UNREACHABLE|INTERNET_DISCONNECTED|PROXY_CONNECTION_FAILED|TUNNEL_CONNECTION_FAILED|EMPTY_RESPONSE|INVALID_RESPONSE|SSL_\w+|CERT_\w+)\b/.test(error.message)) throw new RenderError('website_unreachable');
+            // AC-Abweichung: BLOCKED_BY_CLIENT ergänzt (eigene Sperre aus context.route, SSRF-Schutz).
+            if (/net::ERR_(BLOCKED_BY_CLIENT|NAME_NOT_RESOLVED|CONNECTION_\w+|ADDRESS_UNREACHABLE|NETWORK_UNREACHABLE|INTERNET_DISCONNECTED|PROXY_CONNECTION_FAILED|TUNNEL_CONNECTION_FAILED|EMPTY_RESPONSE|INVALID_RESPONSE|SSL_\w+|CERT_\w+)\b/.test(error.message)) throw new RenderError('website_unreachable');
             throw new RenderError('render_failed');
           });
           if (!response || response.status() >= 400) throw new RenderError('website_unreachable');
