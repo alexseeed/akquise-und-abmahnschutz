@@ -16,7 +16,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, mkdirSync } from 'node:fs';
-import { copyFile, readFile, readdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, readdir, realpath, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import dns from 'node:dns';
 import net from 'node:net';
 import path from 'node:path';
@@ -628,6 +628,21 @@ async function cmdStapel(args) {
   const save = async () => { status.aktualisiert = new Date().toISOString(); status.offen = status.gesamt - status.fertig - Object.keys(status.fehler).length; await writeJson(statusFile, status); };
   await save();
   let seconds = 0;
+  // AC-Abweichung: unter 3 GiB freier Platte keinen Lead mehr beginnen (Durchgang endet, laufende rendern fertig).
+  let abgebrochen = false;
+  const platteVoll = async () => {
+    if (abgebrochen) return true;
+    let frei = null;
+    try { const platte = await statfs(ziel); frei = platte.bavail * platte.bsize; } catch { frei = null; }
+    if (abgebrochen) return true;
+    if (frei !== null && frei < 3 * 1024 ** 3) {
+      abgebrochen = true;
+      status.abbruch = 'platte_voll';
+      await save();
+      return true;
+    }
+    return false;
+  };
   try {
     const queue = new Semaphore(parallel);
     await Promise.all(jobs.map(job => queue.run(async () => {
@@ -635,6 +650,7 @@ async function cmdStapel(args) {
       // Never create a page directory: a missing page was deleted after an objection or has expired.
       if (!(await stat(path.join(pageDir, 'index.html')).then(s => s.isFile(), () => false))) { status.fehler[job.seiten_id] = 'seite_fehlt'; await save(); return; }
       if (await stat(path.join(pageDir, 'video.mp4')).then(s => s.size > 0, () => false)) { status.fertig++; status.fertige.push(job.seiten_id); await save(); return; }
+      if (await platteVoll()) return;
       try {
         const result = await renderer.render(info, job.website, pageDir);
         status.fertig++; status.neu++; status.fertige.push(job.seiten_id); seconds += result.totalSec;

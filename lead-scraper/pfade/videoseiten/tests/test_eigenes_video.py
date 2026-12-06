@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 HIER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HIER / "werkzeuge"))
@@ -127,6 +128,22 @@ class EigenesVideoTest(unittest.TestCase):
         for schlecht in ("../x", "Gross", "a b", "-x", ""):
             with self.assertRaises(Exception):
                 rendern.name_pruefen(schlecht)
+
+    # AC-Abweichung: Abbruch bei voller Platte (Review-Auflage PR #14).
+    def test_status_platte_voll(self):
+        status = {"gesamt": 3, "fertig": 1, "offen": 2, "fehler": {}, "fertige": ["A" * 22],
+                  "abbruch": "platte_voll"}
+        kat = subprocess.CompletedProcess([], 0, json.dumps(status).encode(), b"")
+        args = argparse.Namespace(vm=1000001, name="beispiel", ergebnis=None)
+        with mock.patch.object(rendern, "verbinden", return_value="203.0.113.10"), \
+                mock.patch.object(rendern, "lauf", return_value=kat), \
+                mock.patch.object(rendern, "laeuft", return_value=(False, 0)):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = rendern.cmd_status(args)
+        self.assertEqual(code, 1)
+        self.assertIn("weniger als 3 GB frei", out.getvalue())
+        self.assertIn("WAS TUN", out.getvalue())
 
 
 if __name__ == "__main__":

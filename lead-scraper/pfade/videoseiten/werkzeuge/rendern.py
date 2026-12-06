@@ -280,6 +280,11 @@ def cmd_status(args: argparse.Namespace) -> int:
         else:
             print("Läuft noch.")
         return 2
+    # AC-Abweichung: Abbruch bei voller Platte melden (status.abbruch aus render.mjs).
+    if status.get("abbruch") == "platte_voll":
+        print("Abgebrochen: Auf dem Server sind weniger als 3 GB frei, darum wurden keine weiteren Videos begonnen (fertige Videos bleiben erhalten).")
+        print(f"WAS TUN: Auf dem VPS Platz schaffen und 'starten --vm {args.vm} --name {name} --auftrag …' erneut ausführen; fertige Videos werden übersprungen.")
+        return 1
     if offen and exit_code not in (None, 0):
         log = lauf(ip, f"docker logs --tail 15 render-{name} 2>&1")
         print("Der Durchgang ist vorzeitig beendet worden. Letzte Meldungen:")

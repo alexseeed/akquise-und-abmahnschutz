@@ -104,6 +104,7 @@ python3 werkzeuge/rendern.py starten --vm <id> --name <k> --auftrag arbeit/<k>/s
 - `starten` läuft auf dem Server im Hintergrund weiter, auch wenn dieser Rechner ausgeht. Dem Nutzer die geschätzte Dauer nennen.
 - Fortschritt: `python3 werkzeuge/rendern.py status --vm <id> --name <k>`. Exit 2 = läuft noch. Nicht in kurzen Abständen abfragen; nach der geschätzten Dauer wieder nachsehen.
 - Ist der Durchgang fertig: `python3 werkzeuge/rendern.py status --vm <id> --name <k> --ergebnis arbeit/<k>/seiten/ergebnis.json`. Das nimmt Leads ohne fertiges Video (Website nicht erreichbar, leer …) aus `ergebnis.json`, damit sie nicht in die Versandliste kommen. Gründe dem Nutzer zusammengefasst nennen.
+- Meldet `status` „weniger als 3 GB frei“, ist der Durchgang abgebrochen: auf dem VPS Platz schaffen und `starten` erneut ausführen (fertige Videos werden übersprungen).
 - Generator noch einmal ausgeführt (Textänderung, neue Leads)? Dann `hochladen`, `starten` (fertige Videos werden übersprungen) und am Ende wieder `status … --ergebnis`, weil der Generator `ergebnis.json` neu schreibt.
 - Dann eine Seite selbst öffnen wie unten beschrieben. Das Video kommt hier vom eigenen Server; vor dem Klick lädt nichts.
 
