@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.server
 import json
 import os
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.error
@@ -35,8 +37,25 @@ class ServerTest(unittest.TestCase):
         (seite / ".meta.json").write_text(json.dumps({"externe_id": "X1"}), encoding="utf-8")
         cls.daten = root / "daten"
         cls.port = freier_port()
+
+        # local receiver standing in for the operator's webhook (n8n, Make ...)
+        cls.empfangen = []
+        empfangen = cls.empfangen
+
+        class Empfaenger(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):  # noqa: N802
+                empfangen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                self.send_response(200)
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+
+        cls.empfaenger = http.server.HTTPServer(("127.0.0.1", 0), Empfaenger)
+        threading.Thread(target=cls.empfaenger.serve_forever, daemon=True).start()
         env = dict(os.environ, SEITEN_DIR=str(root / "seiten"), DATEN_DIR=str(cls.daten),
-                   SKAEL_WEBHOOK_SECRET="eins, zwei", PORT=str(cls.port))
+                   SKAEL_WEBHOOK_SECRET="eins, zwei", PORT=str(cls.port),
+                   RECHNER_WEBHOOK_URL=f"http://127.0.0.1:{cls.empfaenger.server_address[1]}/hook")
         cls.proc = subprocess.Popen([sys.executable, str(HIER / "server" / "server.py")], env=env,
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(50):
@@ -50,6 +69,7 @@ class ServerTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.proc.terminate()
         cls.proc.wait(5)
+        cls.empfaenger.shutdown()
         cls.tmp.cleanup()
 
     def post(self, pfad, body: bytes, headers=None) -> int:
@@ -94,7 +114,30 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post("/api/m", json.dumps({"seiten_id": "B" * 22, "ereignis": "video_geklickt"}).encode()), 204)
         self.assertEqual(self.post("/api/m", json.dumps({"seiten_id": self.sid, "ereignis": "boese"}).encode()), 204)
         zeilen = [json.loads(z) for z in (self.daten / "ereignisse.jsonl").read_text(encoding="utf-8").splitlines()]
-        self.assertEqual([(z["seiten_id"], z["ereignis"]) for z in zeilen], [(self.sid, "ohne_video")])
+        self.assertIn((self.sid, "ohne_video"), [(z["seiten_id"], z["ereignis"]) for z in zeilen])
+        self.assertTrue(all(z["seiten_id"] == self.sid and z["ereignis"] != "boese" for z in zeilen))
+
+    def test_video_75(self):
+        self.assertEqual(self.post("/api/m", json.dumps({"seiten_id": self.sid, "ereignis": "video_75"}).encode()), 204)
+        zeilen = [json.loads(z) for z in (self.daten / "ereignisse.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertIn("video_75", [z["ereignis"] for z in zeilen])
+
+    def test_rechner_wird_weitergeleitet_aber_nicht_gespeichert(self):
+        daten = {"umsatz": 120000, "email": "test@lead.example"}
+        self.assertEqual(self.post("/api/rechner", json.dumps({"seiten_id": self.sid, "daten": daten}).encode()), 202)
+        self.assertEqual(self.post("/api/rechner", json.dumps({"seiten_id": "B" * 22, "daten": daten}).encode()), 404)
+        self.assertEqual(self.post("/api/rechner", json.dumps({"seiten_id": self.sid, "daten": [1]}).encode()), 400)
+        for _ in range(50):
+            if self.empfangen:
+                break
+            time.sleep(0.1)
+        self.assertEqual(len(self.empfangen), 1)
+        eintrag = self.empfangen[0]
+        self.assertEqual((eintrag["art"], eintrag["seiten_id"], eintrag["externe_id"], eintrag["daten"]),
+                         ("rechner", self.sid, "X1", daten))
+        gespeichert = "".join(p.read_text(encoding="utf-8") for p in self.daten.glob("*.jsonl"))
+        self.assertIn('"rechner"', gespeichert)
+        self.assertNotIn("test@lead.example", gespeichert)     # content is only forwarded
 
 
 if __name__ == "__main__":

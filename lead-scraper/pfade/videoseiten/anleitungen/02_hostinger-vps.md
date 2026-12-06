@@ -17,17 +17,18 @@ Stand **25.10.2026**, Quelle: <https://www.hostinger.com/de/vps-hosting>
 
 | Tarif | Einstiegspreis | Verlängerung | Leistung |
 |---|---|---|---|
-| **KVM 1** (reicht für die Seiten) | 5,49 € / Monat | 11,99 € / Monat (für 2 Jahre) | 1 vCPU, 4 GB RAM, 50 GB NVMe, 4 TB Datenvolumen |
+| **KVM 1** (reicht für die Seiten und zum Selbst-Rendern der Videos) | 5,49 € / Monat | 11,99 € / Monat (für 2 Jahre) | 1 vCPU, 4 GB RAM, 50 GB NVMe, 4 TB Datenvolumen |
 
 - Hostinger schreibt dazu: „Preisangaben ohne Mehrwertsteuer“. Alle Tarife werden **im Voraus** für die gewählte Laufzeit bezahlt; der Monatspreis ist der Gesamtpreis geteilt durch die Monate. Den Einstiegspreis gibt es nur bei der längsten Laufzeit. **Den Endbetrag siehst du im Warenkorb, bevor du bezahlst.**
 - Laut Seite: 30 Tage Geld-zurück-Garantie.
 - Preise ändern sich oft. Maßgeblich ist, was im Warenkorb steht.
+- **Wenn du die Videos selbst renderst:** KVM 1 reicht, die Videos entstehen dort eins nach dem anderen. Wie lange das für deine Liste dauert, misst der Agent am Testvideo und sagt es dir vorher. Ein größerer Tarif (KVM 2) rendert schneller, nötig ist er nicht. Platz: ein Video von 2 Minuten braucht grob 20–50 MB, 500 Videos also etwa 10–25 GB der 50 GB **(Schätzung, nicht gemessen)**. Der Renderer selbst belegt einmalig knapp 4 GB (gemessen 2026-12-06).
 
 ---
 
 ## Schritt 1 – Hostinger öffnen und den Tarif KVM 1 wählen
 
-1. Öffne diesen Link: **`<Hostinger-Ref-Link>`**
+1. Öffne diesen Link: **<https://agentur-consulting.de/hostinger>** (Empfehlungslink, er leitet zu Hostinger weiter).
 2. Du siehst eine Seite mit VPS-Tarifen (KVM 1, KVM 2, KVM 4, KVM 8).
 3. Klicke bei **KVM 1** auf **„Plan wählen“**.
 
@@ -116,10 +117,10 @@ Werkzeug: `python3 pfade/videoseiten/werkzeuge/hostinger.py` (Python ≥ 3.10, n
 1. Vor Schritt 5: `pfade/videoseiten/.env` mit der Zeile `HOSTINGER_API_TOKEN=` anlegen, falls die Datei fehlt (vorhandene Zeilen nicht anfassen), und im Editor öffnen (`open -e` auf dem Mac, `notepad` auf Windows). Den Inhalt nie ausgeben, nie `cat .env`.
 2. `pruefen`: Zeigt VPS-ID, IP, Status, Betriebssystem, Standort. Erwartet: Status „läuft“ und Ubuntu 24.04.
 3. `schluessel --vm <ID>`: Legt `arbeit/ssh/id_ed25519` an, hinterlegt den öffentlichen Teil bei Hostinger und testet SSH.
-4. `dns --domain <kunde.de> --name <angebot> --ip <IP>`: Setzt den A-Record, wenn die Domain bei Hostinger liegt. Exit 2 bedeutet: Der Nutzer setzt den Eintrag selbst, mit `anleitungen/03_dns.md`.
-5. `einrichten --vm <ID> --domain <angebot.kunde.de>`: Richtet Caddy, Firewall, Dienst und Aufräum-Cron ein und kann wiederholt werden. Ist `SKAEL_WEBHOOK_SECRET` (bzw. `MELDUNG_URL`) in `.env` gesetzt, wird es nach `/etc/seiten.env` übertragen.
+4. `dns --domain <kunde.de> --name <angebot> --ip <IP> --ipv6 <IPv6>`: Setzt A- und AAAA-Record, wenn die Domain bei Hostinger liegt (`--ipv6` weglassen, wenn `pruefen` keine IPv6 zeigt). Exit 2 bedeutet: Der Nutzer setzt die Einträge selbst, mit `anleitungen/03_dns.md`, oder ein vorhandener fremder AAAA-Eintrag muss ersetzt werden.
+5. `einrichten --vm <ID> --domain <angebot.kunde.de> [--render]`: Richtet Caddy (Reverse Proxy mit automatischem HTTPS-Zertifikat), Firewall, Dienst und Aufräum-Cron ein und kann wiederholt werden. Mit `--render` (Videos selbst rendern) zusätzlich Docker und das Renderer-Image. Ist `SKAEL_WEBHOOK_SECRET`, `MELDUNG_URL` oder `RECHNER_WEBHOOK_URL` in `.env` gesetzt, wird es nach `/etc/seiten.env` übertragen.
 6. Seiten lokal mit `server/generator.py --ziel <ordner>` erzeugen, dann `hochladen --vm <ID> --seiten <ordner>`. Seiten, denen widersprochen wurde, und abgelaufene Seiten werden übersprungen.
-7. `status --vm <ID> --domain <angebot.kunde.de>`: Prüft DNS, HTTPS, `X-Robots-Tag`, `/api/m` sowie die Dienste `seiten-server` und `caddy`.
+7. `status --vm <ID> --domain <angebot.kunde.de>`: Prüft A- und AAAA-Eintrag (ein fremder AAAA verhindert das Zertifikat), HTTPS, `X-Robots-Tag`, `/api/m` sowie die Dienste `seiten-server` und `caddy`.
 8. Webhook-Geheimnis erst später aus Skael? `python3 werkzeuge/videos.py geheimnis --kampagne <id>` trägt es in `.env` ein (ABLAUF C6), danach `geheimnis --vm <ID>`.
 
 ---

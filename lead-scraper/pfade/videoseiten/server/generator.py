@@ -12,6 +12,11 @@ video_vorschaubild, video_titel (and optionally seiten_id). Output per lead:
 <ziel>/v/<seiten_id>/index.html and .meta.json, plus <ziel>/ergebnis.json
 with the link for each externe_id. A page already in <ziel> for the same
 externe_id keeps its seiten_id and lifetime, so re-runs never break sent links.
+
+--eigenes-video (self-rendered videos instead of Skael): leads need a website instead of video_url.
+Each page plays video.mp4 from its own folder (poster.jpg as preview, vorschau.gif for the mail);
+render/render.mjs writes those files later on the server. <ziel>/render_auftrag.json lists the
+pages to render (seiten_id, externe_id, website).
 Standard library only.
 """
 from __future__ import annotations
@@ -38,7 +43,7 @@ LEAD_FIELDS = [
     "position", "email", "email_typ", "email_status", "kontakt_telefon", "linkedin_url",
     "quelle", "quelle_url", "erfasst_am",
 ]
-VIDEO_FIELDS = ["video_url", "video_vorschaubild", "video_titel"]
+VIDEO_FIELDS = ["video_url", "video_datei", "video_vorschaubild", "video_titel"]
 # Never written into a page: contact data and internal status stay in the lead store.
 # The lead source (search method, URL) stays internal as proof; the page only names public sources in general.
 NEVER_PUBLISHED = {"email", "email_typ", "email_status", "telefon", "kontakt_telefon", "strasse", "handelsregister", "linkedin_url",
@@ -48,6 +53,7 @@ REQUIRED = ["externe_id", "firma", "quelle", "quelle_url", "erfasst_am", "video_
 SEITEN_ID_RE = re.compile(r"^[A-Za-z0-9]{22}$")
 LEAD_BLOCK_RE = re.compile(r"/\* LEAD:START \*/.*?/\* LEAD:END \*/", re.S)
 FRAME_SRC_RE = re.compile(r"frame-src https://[^;\"\s]+")
+FRAME_SRC_EMPTY_RE = re.compile(r"frame-src\s*;")
 CONFIG_BLOCK_RE = re.compile(r"const ABSENDER.*?</script>", re.S)
 PLACEHOLDER_RE = re.compile(r"<[^<>\"\n/][^<>\"\n]*>")
 ALPHABET = string.ascii_letters + string.digits
@@ -77,13 +83,19 @@ def check_template(html: str, probe: bool) -> None:
         sys.exit("Vorlage enthält noch Platzhalter, Seiten werden nicht veröffentlicht:\n  " + "\n  ".join(open_values))
 
 
-def problems(lead: dict, probe: bool = False) -> list[str]:
-    # --probe (approval preview, step A8) runs on leads without video yet: the template then shows its video placeholder
-    pflicht = [f for f in REQUIRED if not (probe and f == "video_url")]
+def problems(lead: dict, probe: bool = False, eigenes_video: bool = False) -> list[str]:
+    # --probe (approval preview, step A8) runs on leads without video yet: the template then shows its video placeholder.
+    # --eigenes-video renders the video from the lead's website later, so the website is required instead of video_url.
+    pflicht = [f for f in REQUIRED if not ((probe or eigenes_video) and f == "video_url")]
+    if eigenes_video:
+        pflicht.append("website")
     errs = [f"{f} fehlt" for f in pflicht if not str(lead.get(f) or "").strip()]
     url = str(lead.get("video_url") or "")
-    if url and (urlparse(url).scheme != "https" or "/embed/" not in url):
+    if url and not eigenes_video and (urlparse(url).scheme != "https" or "/embed/" not in url):
         errs.append("video_url ist keine https-Embed-Adresse")
+    website = str(lead.get("website") or "")
+    if eigenes_video and website and urlparse(website).scheme not in ("http", "https"):
+        errs.append("website ist keine http(s)-Adresse")
     sid = lead.get("seiten_id")
     if sid and not SEITEN_ID_RE.match(sid):
         errs.append("seiten_id hat nicht 22 Zeichen A-Z a-z 0-9")
@@ -163,9 +175,9 @@ def build(args: argparse.Namespace) -> int:
             continue
 
     now = datetime.now(timezone.utc)
-    result, failed = [], []
+    result, failed, auftrag = [], [], []
     for lead in leads:
-        errs = problems(lead, args.probe)
+        errs = problems(lead, args.probe, args.eigenes_video)
         if errs:
             failed.append({"externe_id": lead.get("externe_id"), "fehler": errs})
             continue
@@ -179,7 +191,11 @@ def build(args: argparse.Namespace) -> int:
         data = {"seiten_id": sid}
         for f in LEAD_FIELDS + VIDEO_FIELDS:
             data[f] = "" if f in NEVER_PUBLISHED else (lead.get(f) or "")
-        if data["video_vorschaubild"]:
+        if args.eigenes_video:
+            # Files next to the page, written by render/render.mjs on the server.
+            data.update(video_url="", video_datei="video.mp4", video_vorschaubild="poster.jpg")
+            auftrag.append({"seiten_id": sid, "externe_id": lead["externe_id"], "website": lead["website"]})
+        elif data["video_vorschaubild"]:
             try:
                 data["video_vorschaubild"] = fetch_thumbnail(data["video_vorschaubild"], page_dir / "vorschau")
             except OSError as exc:
@@ -192,6 +208,9 @@ def build(args: argparse.Namespace) -> int:
         if data["video_url"]:                       # empty only under --probe: keep the template's frame-src
             video_origin = "{0.scheme}://{0.netloc}".format(urlparse(data["video_url"]))
             html = FRAME_SRC_RE.sub(f"frame-src {video_origin}", html)
+        elif args.eigenes_video:                    # own video: drop the template's video host, keep testimonial players
+            html = FRAME_SRC_RE.sub("frame-src", html)
+            html = FRAME_SRC_EMPTY_RE.sub("frame-src 'none';", html)
         # pages live at /v/<id>/, shared files at /assets/
         html = html.replace('"assets/', '"/assets/').replace("url(\"assets/", "url(\"/assets/")
         (page_dir / "index.html").write_text(html, encoding="utf-8")
@@ -204,9 +223,12 @@ def build(args: argparse.Namespace) -> int:
         }
         (page_dir / ".meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         result.append({"externe_id": lead["externe_id"], "seiten_id": sid, "link": f"{args.basis.rstrip('/')}/v/{sid}/",
-                       "vorschaubild": data["video_vorschaubild"]})
+                       "vorschaubild": "vorschau.gif" if args.eigenes_video else data["video_vorschaubild"]})
 
     (ziel / "ergebnis.json").write_text(json.dumps({"seiten": result, "fehler": failed}, ensure_ascii=False, indent=2), encoding="utf-8")
+    if args.eigenes_video:
+        (ziel / "render_auftrag.json").write_text(json.dumps({"leads": auftrag}, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"Render-Auftrag für {len(auftrag)} Videos: {ziel / 'render_auftrag.json'}")
     print(f"{len(result)} Seiten erstellt, {len(failed)} übersprungen. Links: {ziel / 'ergebnis.json'}")
     for f in failed:
         print(f"  übersprungen {f['externe_id']}: {', '.join(f['fehler'])}")
@@ -238,6 +260,8 @@ def main() -> int:
     p.add_argument("--basis", help="öffentliche Adresse, z. B. https://angebot.kunde.de (Pflicht, außer mit --probe)")
     p.add_argument("--laufzeit", type=int, default=90, help="Tage bis zur Löschung")
     p.add_argument("--probe", action="store_true", help="Platzhalter in der Vorlage erlauben (nur zum Testen)")
+    p.add_argument("--eigenes-video", action="store_true",
+                   help="selbst gerenderte Videos (render/render.mjs) statt Skael: Video liegt neben der Seite")
     p.add_argument("--aufraeumen", action="store_true", help="nur abgelaufene Seiten löschen")
     args = p.parse_args()
     if args.aufraeumen:

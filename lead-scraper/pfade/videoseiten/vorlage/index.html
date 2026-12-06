@@ -118,7 +118,8 @@
   .video-rahmen { max-width: 980px; margin: 0 auto; padding: 10px; border-radius: 32px; background: rgba(255, 255, 255, .7); box-shadow: 0 1px 0 rgba(0, 0, 0, .04), 0 30px 80px -20px color-mix(in srgb, var(--akzent-dunkel) 28%, transparent); }
   .video-karte { position: relative; aspect-ratio: 16 / 9; border-radius: 24px; overflow: hidden; background: var(--akzent-flaeche); }
   .video-karte img.vorschau { width: 100%; height: 100%; object-fit: cover; }
-  .video-karte iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .video-karte iframe, .video-karte video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .video-karte video { background: #000; }
   .play { position: absolute; inset: 0; display: grid; place-items: center; width: 100%; border: 0; padding: 0; background: linear-gradient(180deg, rgba(10, 10, 10, 0) 50%, rgba(10, 10, 10, .5)); cursor: pointer; color: #fff; }
   .play-kreis { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center;
     background: linear-gradient(130deg, var(--akzent-hell), var(--akzent), var(--akzent-dunkel)); box-shadow: inset 0 0 12px 4px color-mix(in srgb, var(--akzent-dunkel) 25%, transparent), 0 0 0 10px rgba(255, 255, 255, .35), 0 12px 30px color-mix(in srgb, var(--akzent-dunkel) 35%, transparent); transition: transform .2s; }
@@ -537,9 +538,10 @@
 <script>
 /* =====================================================================
    LEAD — je Lead vom Generator ersetzt (alles zwischen LEAD:START und LEAD:END).
-   Feldnamen wie im festen Lead-Format, dazu seiten_id und die drei Videofelder.
+   Feldnamen wie im festen Lead-Format, dazu seiten_id und die Videofelder.
    E-Mail, Telefon und Status werden nie auf die Seite geschrieben (leer lassen).
-   In der Vorlage ist video_url leer: dann erscheint der Video-Platzhalter.
+   Video: entweder video_url (Skael-Player) oder video_datei (selbst gerendert,
+   liegt als video.mp4 neben der Seite). Sind beide leer, erscheint der Video-Platzhalter.
    ===================================================================== */
 /* LEAD:START */
 const LEAD = {
@@ -570,6 +572,7 @@ const LEAD = {
   quelle_url: "",
   erfasst_am: "2026-10-12",
   video_url: "",
+  video_datei: "",
   video_vorschaubild: "assets/video-vorschau.svg",
   video_titel: "Video für Mara Beispiel von der Feldmark Kreativagentur"
 };
@@ -1301,10 +1304,19 @@ const SEITE = {
   var vorschau = document.getElementById("video-vorschau");
   var hinweis = document.getElementById("video-hinweis");
   document.getElementById("video-titel").textContent = LEAD.video_titel || "";
-  if (!istLeer(LEAD.video_vorschaubild)) vorschau.src = LEAD.video_vorschaubild; else vorschau.remove();
+  if (!istLeer(LEAD.video_vorschaubild)) {
+    // Self-rendered: poster.jpg appears only once the video is rendered; until then the neutral image.
+    vorschau.addEventListener("error", function () { vorschau.src = "/assets/video-vorschau.svg"; }, { once: true });
+    vorschau.src = LEAD.video_vorschaubild;
+  } else vorschau.remove();
 
-  var videoOk = !istLeer(LEAD.video_url) && /^https:\/\//.test(LEAD.video_url);
-  if (videoOk) {
+  // video_datei: self-rendered file next to this page (render/render.mjs), no third party involved
+  var videoDatei = !istLeer(LEAD.video_datei) && /^[\w.-]+\.(mp4|webm)$/.test(LEAD.video_datei);
+  var videoOk = videoDatei || (!istLeer(LEAD.video_url) && /^https:\/\//.test(LEAD.video_url));
+  if (videoDatei) {
+    play.setAttribute("aria-label", "Video abspielen");
+    hinweis.textContent = "Das Video liegt auf unserem eigenen Server. Diese Seite lädt nichts von Dritten.";
+  } else if (videoOk) {
     var host = new URL(LEAD.video_url).host;
     play.setAttribute("aria-label", "Video abspielen. Lädt das Video von " + host);
     hinweis.textContent = "Mit dem Klick auf Abspielen laden Sie das Video von " + host + " (" + SEITE.video_anbieter + "). Vorher lädt diese Seite nichts von Dritten.";
@@ -1316,15 +1328,38 @@ const SEITE = {
     play.setAttribute("aria-label", phText.textContent);
     hinweis.textContent = "Das Video wird erst geladen, wenn Sie auf Abspielen klicken. Vorher lädt diese Seite nichts von Dritten.";
   } else {
+    zeigeVideoFehlt();
+    hinweis.textContent = "";
+  }
+
+  function zeigeVideoFehlt() {
     var leer = document.createElement("div");
     leer.className = "video-fehlt";
     leer.textContent = "Das Video ist nicht mehr verfügbar. Gern zeige ich Ihnen den Inhalt im Termin.";
     karte.appendChild(leer);
-    hinweis.textContent = "";
+  }
+
+  function ladeEigenesVideo() {
+    var v = document.createElement("video");
+    v.src = LEAD.video_datei;
+    v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = "auto";
+    v.title = LEAD.video_titel || "Persönliches Video";
+    if (vorschau.parentNode && vorschau.src) v.poster = vorschau.src;
+    var gemeldet = false;
+    v.addEventListener("playing", function () { if (vorschau.parentNode) vorschau.style.visibility = "hidden"; });
+    v.addEventListener("timeupdate", function () {
+      if (!gemeldet && v.duration && v.currentTime / v.duration >= 0.75) { gemeldet = true; melde("video_75"); }
+    });
+    v.addEventListener("error", function () { v.remove(); zeigeVideoFehlt(); }, { once: true });
+    play.remove();
+    karte.appendChild(v);
+    var p = v.play();
+    if (p && p.catch) p.catch(function () { /* Browser ohne Autoplay: Nutzer startet über die Steuerleiste */ });
   }
 
   function ladeVideo() {
     if (!videoOk || !play.isConnected) return;
+    if (videoDatei) return ladeEigenesVideo();
     var frame = document.createElement("iframe");
     frame.src = LEAD.video_url;
     frame.title = LEAD.video_titel || "Persönliches Video";

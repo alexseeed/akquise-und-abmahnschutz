@@ -60,12 +60,12 @@ Antwortmöglichkeiten für C1:
 
 ## Block V – Persönliches Video (nur wenn A2 „Video“ enthält)
 
-Nach dem Scrape bekommt jeder Lead ein eigenes Video und eine eigene Seite (`16_videoseiten.md`). Hier nur klären, was sich nicht ablesen lässt.
+Nach dem Scrape bekommt jeder Lead ein eigenes Video und eine eigene Seite (`16_videoseiten.md`). Ob die Videos bei Skael oder selbst auf dem eigenen Server gerendert werden, fragst du erst nach dem Scrape (`pfade/videoseiten/ABLAUF.md`, „Weg wählen“). Nennt der Nutzer den Weg schon hier, trag ihn ein. Hier nur klären, was sich nicht ablesen lässt.
 
 | # | Frage | Beispiel | Wofür |
 |---|---|---|---|
-| V1 | „Hast du in Skael schon ein Video für diese Zielgruppe aufgenommen?“ | „Wenn nicht, zeige ich dir nach der Leadsuche Schritt für Schritt, wie das geht.“ | Kampagne, Anleitung `pfade/videoseiten/anleitungen/01_…` |
-| V2 | „Jedes Video kostet bei bis zu 2 Minuten Länge 11 Cent. Ist das für alle Leads in Ordnung?“ | „Bei 500 Leads sind das 55 €.“ | Budget, Videolänge |
+| V1 | „Hast du schon ein Video für diese Zielgruppe aufgenommen, in Skael oder als eigene Videodatei?“ | „Wenn nicht, zeige ich dir nach der Leadsuche Schritt für Schritt, wie das geht.“ | Kampagne bzw. Grundvideo, Anleitung `pfade/videoseiten/anleitungen/01_…` (Skael) oder `07_…` (selbst rendern) |
+| V2 | Nur wenn der Nutzer schon Skael nennt: „Jedes Video kostet bei bis zu 2 Minuten Länge 11 Cent. Ist das für alle Leads in Ordnung?“ | „Bei 500 Leads sind das 55 €.“ | Budget, Videolänge |
 
 ## Block L – Eigene Landingpage (nur wenn A2 „Video“ enthält)
 
@@ -141,7 +141,7 @@ Länder (D1): DE, AT, CH
 Ausschlüsse (D2): Konzerne, Ketten
 Ansprechpartner (D3): Geschäftsführung, info@ als Reserve
 Menge/Budget (D4): ca. 500 Kontakte, Testlauf zuerst
-Video (V1–V2): Skael-Kampagne „…“ / noch aufnehmen; Kosten bestätigt
+Video (V1–V2): Weg Skael / selbst rendern / nach dem Scrape fragen; Skael-Kampagne „…“ bzw. Grundvideo vorhanden / noch aufnehmen; Kosten bestätigt (nur Skael)
 Landingpage (L1–L7): www.…, Domain bei …, Ansprechpartner …, Termin …, Stimmen …, Sie/du, Mailtool …
 Offene Punkte: –
 ```
