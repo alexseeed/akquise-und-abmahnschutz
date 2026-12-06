@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Set up the landing-page server on a fresh Ubuntu 24.04 VPS. Run as root; safe to run again.
 #
-#   bash einrichten.sh --domain angebot.kunde.de
+#   bash einrichten.sh --domain angebot.kunde.de [--render]
 #
 # Expects next to it: server.py, generator.py, Caddyfile, seiten-server.service, and ../vorlage/.
+# --render (self-rendered videos): also needs ../render/; installs Docker (Ubuntu package docker.io),
+# builds the image "videoseiten-render" and creates /srv/render (one folder per campaign).
 # Installs: Caddy (official repo), python3, ufw (22, 80, 443), unattended-upgrades, rsync.
 # Creates: user "seiten", /opt/seiten, /srv/seiten, /srv/daten, /etc/seiten.env (600, no secrets),
 # systemd service seiten-server, daily cron for generator.py --aufraeumen.
@@ -11,10 +13,12 @@
 set -euo pipefail
 
 DOMAIN=""
+RENDER=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --domain) DOMAIN="${2:-}"; shift 2 ;;
-    *) echo "FEHLER: unbekannte Option $1. Aufruf: bash einrichten.sh --domain angebot.kunde.de" >&2; exit 1 ;;
+    --render) RENDER=1; shift ;;
+    *) echo "FEHLER: unbekannte Option $1. Aufruf: bash einrichten.sh --domain angebot.kunde.de [--render]" >&2; exit 1 ;;
   esac
 done
 
@@ -33,6 +37,11 @@ QUELLE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 for f in server.py generator.py Caddyfile seiten-server.service; do
   [ -f "$QUELLE/$f" ] || { echo "FEHLER: $QUELLE/$f fehlt. server/ vollständig hochladen." >&2; exit 1; }
 done
+if [ "$RENDER" = 1 ]; then
+  for f in Dockerfile package.json render.mjs gif-play.png; do
+    [ -f "$QUELLE/../render/$f" ] || { echo "FEHLER: render/$f fehlt. render/ vollständig hochladen." >&2; exit 1; }
+  done
+fi
 
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 APT=(apt-get -y -q -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
@@ -121,6 +130,21 @@ cat > /etc/cron.d/seiten-aufraeumen <<'EOF'
 EOF
 chmod 644 /etc/cron.d/seiten-aufraeumen
 
+RENDER_STATUS=nein
+if [ "$RENDER" = 1 ]; then
+  echo "== Renderer: Docker und Image videoseiten-render (dauert beim ersten Mal 5-10 Minuten)"
+  command -v docker >/dev/null 2>&1 || "${APT[@]}" install docker.io
+  systemctl enable --now docker >/dev/null 2>&1
+  rm -rf /opt/seiten/render
+  cp -r "$QUELLE/../render" /opt/seiten/render
+  chown -R root:root /opt/seiten/render
+  docker build -q -t videoseiten-render /opt/seiten/render >/dev/null
+  install -d -o seiten -g seiten -m 750 /srv/render
+  # Self-check: render tool starts inside the image (no website needed).
+  docker run --rm --entrypoint node videoseiten-render -e "import('/app/render.mjs').then(()=>import('playwright'))" >/dev/null
+  RENDER_STATUS=ja
+fi
+
 echo "== 8/8 Kontrolle"
 sleep 2
 IP="$(ip -4 -o route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src") print $(i+1)}' || true)"
@@ -128,5 +152,13 @@ DNS="$(getent ahostsv4 "$DOMAIN" | awk 'NR==1{print $1}' || true)"
 if [ -n "$IP" ] && [ "$DNS" != "$IP" ]; then
   echo "HINWEIS: $DOMAIN zeigt auf '${DNS:-nichts}', dieser Server hat $IP. Caddy holt das Zertifikat, sobald der A-Record stimmt."
 fi
+# A foreign AAAA record breaks the certificate (Let's Encrypt tries IPv6 first).
+IP6="$(ip -6 -o addr show scope global 2>/dev/null | awk '{print $4}' | cut -d/ -f1 | tr '\n' ' ')"
+for DNS6 in $(getent ahostsv6 "$DOMAIN" 2>/dev/null | awk '{print $1}' | grep -v '^::ffff:' | sort -u); do
+  case " $IP6 " in
+    *" $DNS6 "*) ;;
+    *) echo "WARNUNG: $DOMAIN hat einen AAAA-Eintrag auf $DNS6, dieser Server hat ${IP6:-keine IPv6}. Eintrag korrigieren oder löschen, sonst scheitert das Zertifikat." ;;
+  esac
+done
 if [ -f /var/run/reboot-required ]; then echo "HINWEIS: Ein Neustart wird empfohlen (Kernel-Update). Befehl: reboot"; fi
-echo "STATUS: domain=$DOMAIN seiten-server=$(systemctl is-active seiten-server) caddy=$(systemctl is-active caddy) ufw=$(ufw status | awk 'NR==1{print $2}') cron=$([ -f /etc/cron.d/seiten-aufraeumen ] && echo ja || echo nein)"
+echo "STATUS: domain=$DOMAIN seiten-server=$(systemctl is-active seiten-server) caddy=$(systemctl is-active caddy) ufw=$(ufw status | awk 'NR==1{print $2}') cron=$([ -f /etc/cron.d/seiten-aufraeumen ] && echo ja || echo nein) renderer=$RENDER_STATUS"

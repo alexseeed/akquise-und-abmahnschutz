@@ -1,6 +1,6 @@
 ---
 name: lead-scraper
-description: "Baut versandfertige B2B-Leadlisten: klärt im Interview Angebot, Wunschkunde, Fundort, Länder und Umfang und wählt den Pfad – Google Maps (Firmen mit Standort: Geschäftsführer, E-Mail, Anrede, Text), Amazon-Seller (Drittanbieter auf amazon.de), E-Commerce (Shop-Liste prüfen und anreichern) oder Recruiting auf zwei Wegen: offene Stelle auf der Firmen-Website erkennen oder konkrete Anzeigen aus Indeed, Stepstone, Arbeitsagentur und Kununu holen, jeweils mit Opener zur Stelle. Gleicht jede Liste mit der Sperrliste ab. Optional danach: Video je Lead (Skael) und eigene Landingpage. Nutze den Skill IMMER, wenn der User Leads finden, eine Zielgruppe scrapen, eine Leadliste aufbauen oder anreichern, Amazon-Händler, Firmen mit offenen Stellen oder Stellenanzeigen finden, Ansprachen erzeugen oder Video-Outreach einrichten will – z. B. „scrape mir alle Zahnärzte in Bayern“, „Speditionen, die Fahrer suchen“, „such mir Stellen als Berufskraftfahrer bei Indeed“, „reichere diese Shopliste an“."
+description: "Baut versandfertige B2B-Leadlisten: klärt im Interview Angebot, Wunschkunde, Fundort, Länder und Umfang und wählt den Pfad – Google Maps (Firmen mit Standort: Geschäftsführer, E-Mail, Anrede, Text), Amazon-Seller (Drittanbieter auf amazon.de), E-Commerce (Shop-Liste prüfen und anreichern) oder Recruiting auf zwei Wegen: offene Stelle auf der Firmen-Website erkennen oder konkrete Anzeigen aus Indeed, Stepstone, Arbeitsagentur und Kununu holen, jeweils mit Opener zur Stelle. Gleicht jede Liste mit der Sperrliste ab. Optional danach: Video je Lead (mit Skael oder selbst gerendert auf dem eigenen Server) und eigene Landingpage. Nutze den Skill IMMER, wenn der User Leads finden, eine Zielgruppe scrapen, eine Leadliste aufbauen oder anreichern, Amazon-Händler, Firmen mit offenen Stellen oder Stellenanzeigen finden, Ansprachen erzeugen oder Video-Outreach einrichten will – z. B. „scrape mir alle Zahnärzte in Bayern“, „Speditionen, die Fahrer suchen“, „such mir Stellen als Berufskraftfahrer bei Indeed“, „reichere diese Shopliste an“."
 ---
 
 # Lead-Scraper – Einstieg, Interview, Pfadwahl
@@ -18,7 +18,8 @@ Interview (wissen/02) ─► Pfad wählen ─┬─► Google Maps   pfade/googl
                               Sperrlisten-Abgleich (immer) ─► fertige Liste
                                                  │  mit Video (Interview A2)
                                                  ▼
-                              Videoseiten pfade/videoseiten/: Video je Lead ─► eigene Landingpage ─► Versandliste
+                              Videoseiten pfade/videoseiten/: Weg wählen (Skael oder selbst rendern)
+                                 ─► Video je Lead ─► eigene Landingpage ─► Versandliste
 ```
 
 Alles Wissen steht in `wissen/` (Startpunkt: `wissen/00_INDEX.md`). Lies dort nach, statt zu raten. Beantworte Rückfragen des Nutzers aus diesen Dateien.
@@ -131,8 +132,9 @@ python3 werkzeuge/update.py pruefen
 Nach Schritt 4 und erst wenn die Liste steht:
 
 1. Export im Lead-Format: `./scraper.sh --kampagne <k> export --lead-format` (im Ordner `pfade/google-maps/`).
-2. Dem Nutzer in zwei Sätzen sagen, was jetzt kommt: Seite in seinem Look gestalten, Video aufnehmen bzw. prüfen, Videos erzeugen, eigenen Server einrichten, Seiten hochladen, Versandliste. Was er selbst tun muss, zeigst du ihm an der jeweiligen Stelle Schritt für Schritt.
-3. `pfade/videoseiten/ABLAUF.md` lesen und genau so durchführen (Teile A bis F). Antworten aus den Blöcken V und L der Auftragsdatei übernehmen, nicht erneut fragen.
+2. Steht der Video-Weg noch nicht in der Auftragsdatei, genau so fragen: **„Wie möchtest du weitermachen? Videos mit Skael rendern oder selbst rendern?“** Den Unterschied erklärst du aus `pfade/videoseiten/ABLAUF.md`, Abschnitt „Weg wählen“. Antwort in die Auftragsdatei schreiben.
+3. Dem Nutzer in zwei Sätzen sagen, was jetzt kommt: Seite in seinem Look gestalten, Video aufnehmen bzw. prüfen, eigenen Server einrichten, Videos erzeugen (bei Skael oder auf dem eigenen Server), Seiten hochladen, Versandliste. Was er selbst tun muss, zeigst du ihm an der jeweiligen Stelle Schritt für Schritt.
+4. `pfade/videoseiten/ABLAUF.md` lesen und für den gewählten Weg genau so durchführen. Antworten aus den Blöcken V und L der Auftragsdatei übernehmen, nicht erneut fragen.
 
 ## Rückfragen beantworten
 

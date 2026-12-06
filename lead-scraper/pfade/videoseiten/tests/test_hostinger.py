@@ -6,6 +6,7 @@ import email.message
 import importlib.util
 import io
 import json
+import socket
 import subprocess
 import tempfile
 import unittest
@@ -184,6 +185,68 @@ class DnsTest(Basis):
         code, text = self.ausfuehren(["dns", "--domain", "kunde.de", "--name", "angebot", "--ip", "999.1.1.1"])
         self.assertEqual(code, 1)
         self.assertIn("keine IPv4-Adresse", text)
+
+
+class AaaaTest(Basis):
+    ZONE_FREMD = [{"name": "angebot", "type": "AAAA", "ttl": 300, "records": [{"content": "2001:db8::99"}]}]
+
+    def routen(self, zone):
+        return {("GET", "/api/dns/v1/zones/kunde.de"): zone,
+                ("POST", "/api/dns/v1/zones/kunde.de/validate"): {"message": "Request accepted"},
+                ("PUT", "/api/dns/v1/zones/kunde.de"): {"message": "Request accepted"},
+                ("GET", "/api/domains/v1/portfolio/kunde.de"): {"domain": "kunde.de", "name_servers": {}}}
+
+    def test_fremder_aaaa_ohne_ipv6_bricht_ab(self):
+        api = FakeApi(self.routen(self.ZONE_FREMD))
+        code, text = self.ausfuehren(["dns", "--domain", "kunde.de", "--name", "angebot", "--ip", "203.0.113.10"], api)
+        self.assertEqual(code, 2)
+        self.assertIn("2001:db8::99", text)
+        self.assertIn("--ipv6", text)
+        self.assertFalse([a for a in api.anfragen if a[0] == "PUT"])
+
+    def test_setzt_a_und_aaaa(self):
+        api = FakeApi(self.routen(self.ZONE_FREMD))
+        code, text = self.ausfuehren(["dns", "--domain", "kunde.de", "--name", "angebot", "--ip", "203.0.113.10",
+                                      "--ipv6", "2001:DB8:0::10"], api)
+        self.assertEqual(code, 0, text)
+        put = [a for a in api.anfragen if a[0] == "PUT"][0]
+        self.assertEqual(put[3]["zone"], [
+            {"name": "angebot", "type": "A", "ttl": 300, "records": [{"content": "203.0.113.10"}]},
+            {"name": "angebot", "type": "AAAA", "ttl": 300, "records": [{"content": "2001:db8::10"}]}])
+
+    def test_nicht_bei_hostinger_nennt_aaaa(self):
+        code, text = self.ausfuehren(["dns", "--domain", "kunde.de", "--name", "angebot", "--ip", "203.0.113.10",
+                                      "--ipv6", "2001:db8::10"], FakeApi({}))
+        self.assertEqual(code, 2)
+        self.assertIn("Typ AAAA, Name angebot, Ziel 2001:db8::10", text)
+
+    def test_ungueltige_ipv6(self):
+        code, text = self.ausfuehren(["dns", "--domain", "kunde.de", "--name", "angebot", "--ip", "203.0.113.10", "--ipv6", "xyz"])
+        self.assertEqual(code, 1)
+        self.assertIn("keine IPv6-Adresse", text)
+
+    # AC-Abweichung: IPv4-gemappte Adressen verwerfen (macOS-Fehlalarm, Review-Auflage PR #14).
+    def test_ipv4_gemappte_werden_verworfen(self):
+        def eintrag(ip):
+            return (socket.AF_INET6, socket.SOCK_STREAM, 6, "", (ip, 0, 0, 0))
+        gemappt = [eintrag("::ffff:1.2.3.4")]
+        gemischt = gemappt + [eintrag("2001:db8::10")]
+        with mock.patch.object(hostinger.socket, "getaddrinfo", return_value=gemappt):
+            self.assertEqual(hostinger.aaaa_eintraege("ohne-aaaa.example"), set())
+        with mock.patch.object(hostinger.socket, "getaddrinfo", return_value=gemischt):
+            self.assertEqual(hostinger.aaaa_eintraege("x.example"), {"2001:db8::10"})
+
+    def test_aaaa_pruefen(self):
+        ok, text = hostinger.aaaa_pruefen("a.kunde.de", "2001:db8::10", set())
+        self.assertTrue(ok)
+        ok, text = hostinger.aaaa_pruefen("a.kunde.de", "2001:db8:0::10", {"2001:db8::10"})
+        self.assertTrue(ok)
+        ok, text = hostinger.aaaa_pruefen("a.kunde.de", "2001:db8::10", {"2001:db8::99"})
+        self.assertFalse(ok)
+        self.assertIn("auf 2001:db8::10 ändern", text)
+        ok, text = hostinger.aaaa_pruefen("a.kunde.de", "", {"2001:db8::99"})
+        self.assertFalse(ok)
+        self.assertIn("löschen", text)
 
 
 class GeheimnisTest(Basis):

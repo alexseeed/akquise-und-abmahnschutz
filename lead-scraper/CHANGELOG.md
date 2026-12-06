@@ -2,6 +2,18 @@
 
 Neueste Einträge oben. Ein Eintrag je Änderung an Wissen, Pfaden oder Werkzeugen: Datum, was sich geändert hat und warum. So sieht jede KI und jeder Mensch, welcher Stand gilt und was neu ist.
 
+## 2026-12-06 (Videoseiten: Videos selbst rendern)
+
+- **Videos je Lead auch ohne Skael.** Anlass: Wunsch nach einem Weg ohne Kosten je Video und ohne Datenweitergabe an Dritte. Nach dem Scrape fragt die KI jetzt: „Wie möchtest du weitermachen? Videos mit Skael rendern oder selbst rendern?“ Der Skael-Weg bleibt unverändert. Was beim Selbst-Rendern neu ist:
+  - Renderer auf dem eigenen VPS (`pfade/videoseiten/render/`, Docker mit Playwright und ffmpeg): nimmt die Website des Leads auf und legt das Grundvideo des Nutzers als runden Ausschnitt darüber. Ergebnis je Lead: Video, Standbild und Vorschau-GIF für die Mail, direkt neben der Seite.
+  - `werkzeuge/rendern.py`: Grundvideo hochladen und prüfen, Testvideo mit einem echten Lead, Durchgang für die ganze Liste im Hintergrund, Fortschritt und Bereinigung der Ergebnisliste.
+  - `hostinger.py einrichten --render` installiert Docker und baut den Renderer. Neue Anleitung `anleitungen/07_grundvideo-aufnehmen.md`.
+  - Die Seite spielt das Video selbst ab und misst „zu 75 % gesehen“ (`video_75`). `generator.py --eigenes-video` erzeugt dazu den Render-Auftrag.
+- **AAAA-Eintrag wird mitgeprüft.** Ein AAAA-Eintrag, der nicht auf die IPv6 des VPS zeigt, verhindert das HTTPS-Zertifikat. `hostinger.py dns --ipv6` setzt A und AAAA, `status` und die Einrichtung warnen bei fremdem AAAA. `anleitungen/03_dns.md` um den AAAA-Eintrag ergänzt.
+- **Rechner oder Formular mit Weiterleitung (optional).** `/api/rechner` leitet Ergebnisse an `RECHNER_WEBHOOK_URL` weiter (z. B. n8n oder Make des Nutzers) und speichert selbst nur das Ereignis. Ablauf in `ABLAUF.md`, Teil G; Datenschutz-Baustein in `anleitungen/05_…`.
+- Hostinger-Kauf über den Empfehlungslink in `anleitungen/02_hostinger-vps.md`. Interview-Block V setzt Skael nicht mehr voraus.
+- Kunden-Fassung: Renderer gegen Zugriffe auf interne Adressen gesichert, Container gehärtet, Abbruch bei voller Platte, Rechner-Weiterleitung begrenzt, AAAA-Fehlalarm auf macOS behoben, alte Seitenvorlage wird erkannt.
+
 ## 2026-12-05 (Amazon: Platzhalter-Marken)
 
 - **Händler ohne eigene Marke werden wieder erkannt.** Anlass: Testlauf; Platzhalter mit Akzent wie „Générique“ oder „Genérico“ galten als echte Marke. Ein Händler mit lauter No-Name-Ware kam so mit 100 % Markenanteil durch `MIN_MARKENANTEIL`. Was sich ändert:

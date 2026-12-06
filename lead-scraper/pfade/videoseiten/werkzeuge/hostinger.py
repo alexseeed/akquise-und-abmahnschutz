@@ -3,14 +3,15 @@
 
     python3 werkzeuge/hostinger.py pruefen
     python3 werkzeuge/hostinger.py schluessel --vm 123456
-    python3 werkzeuge/hostinger.py dns        --domain kunde.de --name angebot --ip 1.2.3.4
-    python3 werkzeuge/hostinger.py einrichten --vm 123456 --domain angebot.kunde.de
+    python3 werkzeuge/hostinger.py dns        --domain kunde.de --name angebot --ip 1.2.3.4 [--ipv6 2001:db8::1]
+    python3 werkzeuge/hostinger.py einrichten --vm 123456 --domain angebot.kunde.de [--render]
     python3 werkzeuge/hostinger.py geheimnis  --vm 123456
     python3 werkzeuge/hostinger.py hochladen  --vm 123456 --seiten arbeit/seiten
     python3 werkzeuge/hostinger.py status     --vm 123456 --domain angebot.kunde.de
 
 Reads HOSTINGER_API_TOKEN (and for `einrichten`/`geheimnis` SKAEL_WEBHOOK_SECRET,
-MELDUNG_URL) from pfade/videoseiten/.env. Secret values are never printed.
+MELDUNG_URL, RECHNER_WEBHOOK_URL) from pfade/videoseiten/.env. Secret values are never printed.
+`einrichten --render` additionally installs Docker and builds the video renderer (render/).
 SSH key and known_hosts live in pfade/videoseiten/arbeit/ssh/ (git-ignored).
 
 Official Hostinger API, base https://developers.hostinger.com, header
@@ -51,7 +52,7 @@ API = "https://developers.hostinger.com"
 USER_AGENT = "videoseiten-werkzeug/1.0"
 REMOTE_STAGING = "/root/seiten-einrichtung"
 SEITEN_ZIEL = "/srv/seiten"
-GEHEIME_SCHLUESSEL = ("SKAEL_WEBHOOK_SECRET", "MELDUNG_URL")
+GEHEIME_SCHLUESSEL = ("SKAEL_WEBHOOK_SECRET", "MELDUNG_URL", "RECHNER_WEBHOOK_URL")
 
 DOMAIN_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 LABEL_RE = re.compile(r"^(@|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*)$")
@@ -118,9 +119,10 @@ def geheimnisse_holen(pfad: Path | None = None) -> dict[str, str]:
         if "\n" in v or "\r" in v or "<" in v:
             raise Abbruch(f"Der Wert {k} in .env ist ungültig (Zeilenumbruch oder Platzhalter).",
                           f"Nutzer bitten, {k} in .env neu einzufügen (eine Zeile, ohne < >).")
-    if "MELDUNG_URL" in werte and not werte["MELDUNG_URL"].startswith("https://"):
-        raise Abbruch("MELDUNG_URL in .env beginnt nicht mit https://.",
-                      "Die vollständige https-Adresse des Webhooks (z. B. n8n) in .env eintragen.")
+    for k in ("MELDUNG_URL", "RECHNER_WEBHOOK_URL"):
+        if k in werte and not werte[k].startswith("https://"):
+            raise Abbruch(f"{k} in .env beginnt nicht mit https://.",
+                          "Die vollständige https-Adresse des Webhooks (z. B. n8n) in .env eintragen.")
     return werte
 
 
@@ -188,6 +190,14 @@ def vm_holen(token: str, vm_id: int) -> dict:
 
 def ipv4(vm: dict) -> str:
     for eintrag in vm.get("ipv4") or []:
+        if eintrag.get("address"):
+            return eintrag["address"]
+    return ""
+
+
+def ipv6(vm: dict) -> str:
+    # Same shape as ipv4 in VirtualMachineResource: list of {id, address, ptr}.
+    for eintrag in vm.get("ipv6") or []:
         if eintrag.get("address"):
             return eintrag["address"]
     return ""
@@ -268,13 +278,13 @@ def cmd_pruefen(args: argparse.Namespace) -> int:
     if not vms:
         print("Kein VPS in diesem Konto. Kauf abgeschlossen? Ein neuer VPS erscheint nach einigen Minuten.")
         return 2
-    zeilen = [("ID", "Hostname", "IP", "Status", "OS", "Standort", "Tarif")]
+    zeilen = [("ID", "Hostname", "IP", "IPv6", "Status", "OS", "Standort", "Tarif")]
     hinweise = []
     for vm in vms:
         z = zentren.get(vm.get("data_center_id")) or {}
         ort = ", ".join(x for x in (z.get("city"), (z.get("location") or "").upper()) if x) or "?"
         status = vm.get("state") or "?"
-        zeilen.append((str(vm.get("id")), vm.get("hostname") or "-", ipv4(vm) or "-",
+        zeilen.append((str(vm.get("id")), vm.get("hostname") or "-", ipv4(vm) or "-", ipv6(vm) or "-",
                        STATUS_DE.get(status, status), os_name(vm) or "-", ort, vm.get("plan") or "-"))
         if status == "initial":
             hinweise.append(f"VPS {vm.get('id')}: gekauft, aber nicht eingerichtet -> Nutzer schließt die Einrichtung im hPanel ab (Anleitung 02, Schritt 3).")
@@ -384,19 +394,21 @@ def cmd_einrichten(args: argparse.Namespace) -> int:
     token = token_holen()
     ip = vm_ip(token, args.vm)
     ssh_bereit(ip)
-    for ordner in ("server", "vorlage"):
+    ordner_liste = ("server", "vorlage", "render") if args.render else ("server", "vorlage")
+    for ordner in ordner_liste:
         if not (HIER / ordner).is_dir():
             raise Abbruch(f"Ordner {ordner}/ fehlt in {HIER}.", "Projekt vollständig auschecken und erneut versuchen.")
-    print(f"Kopiere server/ und vorlage/ nach {ip} …")
+    print(f"Kopiere {', '.join(o + '/' for o in ordner_liste)} nach {ip} …")
     r = ssh(ip, f"rm -rf {REMOTE_STAGING} && mkdir -p {REMOTE_STAGING}")
     if r.returncode != 0:
         raise ssh_fehler(r, ip)
-    r = subprocess.run([programm("scp"), "-q", "-r", *ssh_optionen(), str(HIER / "server"), str(HIER / "vorlage"),
+    r = subprocess.run([programm("scp"), "-q", "-r", *ssh_optionen(), *(str(HIER / o) for o in ordner_liste),
                         f"root@{ip}:{REMOTE_STAGING}/"], capture_output=True)
     if r.returncode != 0:
         raise ssh_fehler(r, ip)
     print("Starte Einrichtung auf dem VPS (dauert beim ersten Mal einige Minuten) …")
-    r = ssh(ip, f"bash {REMOTE_STAGING}/server/einrichten.sh --domain {domain}", ausgabe_zeigen=True)
+    render = " --render" if args.render else ""
+    r = ssh(ip, f"bash {REMOTE_STAGING}/server/einrichten.sh --domain {domain}{render}", ausgabe_zeigen=True)
     if r.returncode != 0:
         raise Abbruch("Das Einrichtungsskript auf dem VPS ist mit einem Fehler beendet worden.",
                       "Die letzten Zeilen oben lesen; der Befehl kann gefahrlos wiederholt werden.")
@@ -412,7 +424,7 @@ def cmd_einrichten(args: argparse.Namespace) -> int:
 def cmd_geheimnis(args: argparse.Namespace) -> int:
     werte = geheimnisse_holen()
     if not werte:
-        raise Abbruch("In .env sind SKAEL_WEBHOOK_SECRET und MELDUNG_URL leer.",
+        raise Abbruch("In .env sind SKAEL_WEBHOOK_SECRET, MELDUNG_URL und RECHNER_WEBHOOK_URL leer.",
                       "Nutzer das Webhook-Geheimnis aus Skael in .env hinter SKAEL_WEBHOOK_SECRET= einfügen lassen.", 2)
     token = token_holen()
     ip = vm_ip(token, args.vm)
@@ -504,6 +516,35 @@ def https_holen(url: str, methode: str = "GET", daten: bytes | None = None):
         return exc.code, exc.headers
 
 
+def aaaa_eintraege(domain: str) -> set[str]:
+    try:
+        adressen = set()
+        for info in socket.getaddrinfo(domain, None, socket.AF_INET6, socket.SOCK_STREAM):
+            ip = ipaddress.IPv6Address(info[4][0].split("%")[0])
+            # AC-Abweichung: IPv4-gemappte Adressen verwerfen (macOS liefert sie bei Domains ohne
+            # AAAA, status meldete dann fälschlich ein fremdes AAAA).
+            if ip.ipv4_mapped is None:
+                adressen.add(str(ip))
+        return adressen
+    except (OSError, ValueError):
+        return set()
+
+
+def aaaa_pruefen(domain: str, eigene_ipv6: str, eintraege: set[str] | None = None) -> tuple[bool, str]:
+    """A foreign AAAA record breaks the certificate: Let's Encrypt tries IPv6 first."""
+    eintraege = aaaa_eintraege(domain) if eintraege is None else eintraege
+    eigen = str(ipaddress.IPv6Address(eigene_ipv6)) if eigene_ipv6 else ""
+    if not eintraege:
+        tipp = f" (optional: AAAA auf {eigen} setzen)" if eigen else ""
+        return True, f"DNS IPv6: kein AAAA-Eintrag für {domain}{tipp}. OK"
+    fremd = sorted(eintraege - {eigen})
+    if not fremd:
+        return True, f"DNS IPv6: {domain} zeigt auf {eigen}, die IPv6 dieses VPS. OK"
+    soll = f"auf {eigen} ändern" if eigen else "löschen (der VPS hat keine IPv6)"
+    return False, (f"DNS IPv6: {domain} hat einen AAAA-Eintrag auf {', '.join(fremd)}, der nicht zu diesem VPS gehört. "
+                   f"-> Diesen AAAA-Eintrag {soll}; sonst scheitert das HTTPS-Zertifikat (anleitungen/03_dns.md).")
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     domain = caddy_domain_pruefen(args.domain)
     token = token_holen()
@@ -519,6 +560,9 @@ def cmd_status(args: argparse.Namespace) -> int:
     else:
         ok = False
         print(f"DNS: {domain} zeigt auf {aufgeloest or 'nichts'}, erwartet {ip}. -> A-Record setzen (dns-Befehl oder anleitungen/03_dns.md); Änderungen brauchen bis zu einige Stunden.")
+    aaaa_ok, aaaa_text = aaaa_pruefen(domain, ipv6(vm_holen(token, args.vm)))
+    ok = ok and aaaa_ok
+    print(aaaa_text)
 
     try:
         code, kopf = https_holen(f"https://{domain}/robots.txt")
@@ -568,6 +612,12 @@ def cmd_dns(args: argparse.Namespace) -> int:
         ip = str(ipaddress.IPv4Address(args.ip.strip()))
     except ValueError:
         raise Abbruch(f"'{args.ip}' ist keine IPv4-Adresse.", "IP mit 'pruefen' ablesen und erneut angeben.") from None
+    v6 = ""
+    if args.ipv6:
+        try:
+            v6 = str(ipaddress.IPv6Address(args.ipv6.strip()))
+        except ValueError:
+            raise Abbruch(f"'{args.ipv6}' ist keine IPv6-Adresse.", "IPv6 mit 'pruefen' ablesen und erneut angeben.") from None
     fqdn = domain if name == "@" else f"{name}.{domain}"
     token = token_holen()
 
@@ -581,6 +631,11 @@ def cmd_dns(args: argparse.Namespace) -> int:
             print(f"Die Domain {domain} liegt nicht in diesem Hostinger-Konto (keine DNS-Zone bei Hostinger).")
             print(f"Der Nutzer muss den Eintrag bei seinem Domain-Anbieter setzen: Typ A, Name {name}, Ziel {ip}, TTL 300 "
                   "(Schritt für Schritt: anleitungen/03_dns.md).")
+            if v6:
+                print(f"Dazu Typ AAAA, Name {name}, Ziel {v6}, TTL 300. Gibt es schon einen AAAA-Eintrag für {name} mit anderem Ziel, "
+                      "muss er auf diese Adresse geändert werden.")
+            else:
+                print(f"Gibt es für {name} schon einen AAAA-Eintrag, muss er weg (sonst scheitert das Zertifikat).")
             return 2
         raise
 
@@ -588,16 +643,32 @@ def cmd_dns(args: argparse.Namespace) -> int:
     if any(r.get("type") == "CNAME" for r in eigene):
         raise Abbruch(f"Für {fqdn} gibt es bei Hostinger schon einen CNAME-Eintrag; A und CNAME gehen nicht gleichzeitig.",
                       "Mit dem Nutzer klären, ob der CNAME weg darf (hPanel > Domains > DNS), dann erneut ausführen.", 2)
-    for r in eigene:
-        if r.get("type") == "A" and [x.get("content") for x in r.get("records") or []] == [ip]:
-            print(f"A-Record {fqdn} -> {ip} ist schon gesetzt.")
-            return 0
+    def gesetzt(typ: str, ziel: str) -> bool:
+        return any(r.get("type") == typ and [x.get("content") for x in r.get("records") or []] == [ziel] for r in eigene)
+
+    alte_aaaa = [x.get("content") for r in eigene if r.get("type") == "AAAA" for x in r.get("records") or []]
+    if alte_aaaa and not v6:
+        raise Abbruch(f"Für {fqdn} gibt es schon einen AAAA-Eintrag ({', '.join(alte_aaaa)}). Zeigt er nicht auf diesen VPS, "
+                      "scheitert das HTTPS-Zertifikat.",
+                      "Die IPv6 des VPS mit 'pruefen' ablesen und 'dns' mit --ipv6 <adresse> wiederholen (ersetzt den Eintrag).", 2)
+    zone = []
+    if gesetzt("A", ip):
+        print(f"A-Record {fqdn} -> {ip} ist schon gesetzt.")
+    else:
+        zone.append({"name": name, "type": "A", "ttl": 300, "records": [{"content": ip}]})
+    if v6 and gesetzt("AAAA", v6):
+        print(f"AAAA-Record {fqdn} -> {v6} ist schon gesetzt.")
+    elif v6:
+        zone.append({"name": name, "type": "AAAA", "ttl": 300, "records": [{"content": v6}]})
+    if not zone:
+        return 0
 
     # PUT /api/dns/v1/zones/{domain}; overwrite=true replaces only RRs with the same name and type.
-    auftrag = {"overwrite": True, "zone": [{"name": name, "type": "A", "ttl": 300, "records": [{"content": ip}]}]}
+    auftrag = {"overwrite": True, "zone": zone}
     anfrage("POST", f"/api/dns/v1/zones/{domain}/validate", token, auftrag)
     anfrage("PUT", f"/api/dns/v1/zones/{domain}", token, auftrag)
-    print(f"A-Record gesetzt: {fqdn} -> {ip} (TTL 300).")
+    for eintrag in zone:
+        print(f"{eintrag['type']}-Record gesetzt: {fqdn} -> {eintrag['records'][0]['content']} (TTL 300).")
 
     try:
         # GET /api/domains/v1/portfolio/{domain} -> name_servers. Hostinger nameservers differ per site
@@ -630,9 +701,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--domain", required=True, help="z. B. kunde.de")
     s.add_argument("--name", required=True, help="z. B. angebot (oder @)")
     s.add_argument("--ip", required=True)
+    s.add_argument("--ipv6", help="IPv6 des VPS (aus 'pruefen'): setzt zusätzlich den AAAA-Record")
     s = sub.add_parser("einrichten", help="Server auf dem VPS einrichten")
     s.add_argument("--vm", type=int, required=True)
     s.add_argument("--domain", required=True, help="Seiten-Domain, z. B. angebot.kunde.de")
+    s.add_argument("--render", action="store_true", help="zusätzlich Docker und den Video-Renderer einrichten (selbst rendern)")
     s = sub.add_parser("geheimnis", help="SKAEL_WEBHOOK_SECRET/MELDUNG_URL aus .env auf den VPS schreiben")
     s.add_argument("--vm", type=int, required=True)
     s = sub.add_parser("hochladen", help="erzeugte Seiten nach /srv/seiten übertragen")

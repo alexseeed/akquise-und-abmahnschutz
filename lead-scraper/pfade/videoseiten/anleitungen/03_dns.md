@@ -1,8 +1,8 @@
-# Anleitung 3: Eine Subdomain auf deinen Server zeigen lassen (A-Record)
+# Anleitung 3: Eine Subdomain auf deinen Server zeigen lassen (A- und AAAA-Record)
 
 > **Für den Agenten:** Lies diese Anleitung dem Nutzer Schritt für Schritt vor. Nach jedem Schritt wartest du auf seine Rückmeldung, bevor du weitermachst. Lies nur den Abschnitt seines Anbieters vor (Teil C), nicht alle. Die Befehle in Teil A und D führst du selbst aus, der Nutzer muss nichts eintippen außer in der Oberfläche seines Anbieters.
 >
-> Vorher brauchst du zwei Werte: die **IP-Adresse des Servers** und die **Subdomain**, die der Nutzer möchte (Vorschlag: `angebot`). Trag beide unten in die Wertetabelle ein, bevor du vorliest.
+> Vorher brauchst du drei Werte: die **IP-Adresse des Servers**, seine **IPv6-Adresse** (beide aus `hostinger.py pruefen`; hat der Server keine IPv6, entfällt der AAAA-Teil) und die **Subdomain**, die der Nutzer möchte (Vorschlag: `angebot`). Trag sie unten in die Wertetabellen ein, bevor du vorliest.
 
 Alle Quellen wurden am **25.10.2026** abgerufen. Anbieter ändern ihre Oberflächen manchmal. Wenn ein Knopf anders heißt als hier beschrieben, ist das kein Fehler von dir: Sag dem Agenten, was du stattdessen siehst.
 
@@ -29,7 +29,18 @@ Mehr nicht. Du änderst nichts an deiner bestehenden Website und nichts an deine
 
 Fast alle Anbieter wollen im Namensfeld nur das Präfix (das Wort vor der Domain). Das steht so bei Hostinger, IONOS, GoDaddy und Namecheap (Quellen siehe Teil C).
 
-**Einen AAAA-Record brauchst du nicht.** Ein AAAA-Record ist dasselbe für die neuere IPv6-Adresse. Wichtig ist eher das Gegenteil: Falls für `angebot` schon ein AAAA-Record existiert, der auf einen anderen Rechner zeigt, muss er weg (siehe „Häufige Probleme“).
+### Zweiter Eintrag: AAAA (nur wenn der Agent dir eine IPv6-Adresse nennt)
+
+Ein **AAAA-Record** ist dasselbe für die neuere IPv6-Adresse (eine lange Adresse mit Doppelpunkten, z. B. `2001:db8::1`). Du legst ihn genauso an wie den A-Record:
+
+| Feld | Was du einträgst |
+|---|---|
+| **Typ** | `AAAA` |
+| **Name / Host** | `angebot` |
+| **Wert / Zeigt auf / IPv6-Adresse** | `____:____:…` *(trägt der Agent ein)* |
+| **TTL** | nichts ändern |
+
+**Wichtig:** Gibt es für `angebot` schon einen AAAA-Record, der auf eine **andere** IPv6-Adresse zeigt, änderst du ihn auf die Adresse des Servers (oder löschst ihn, wenn der Server keine IPv6 hat). Ein fremder AAAA-Eintrag verhindert das HTTPS-Zertifikat (siehe „Häufige Probleme“). Manche Anbieter legen für neue Subdomains selbst einen AAAA-Eintrag an; der Agent prüft das hinterher.
 
 ### Warum eine Subdomain und nicht deine Hauptdomain?
 
@@ -63,6 +74,7 @@ Egal welcher Anbieter, es ist immer dasselbe Muster:
 4. Neuen Eintrag hinzufügen, Typ **A**.
 5. Name `angebot`, Wert = IP-Adresse, TTL so lassen.
 6. Speichern.
+7. Hat dir der Agent eine IPv6-Adresse genannt: dasselbe noch einmal mit Typ **AAAA** und der IPv6-Adresse.
 
 Vor dem Speichern prüfst du: Gibt es für `angebot` schon einen Eintrag (A, AAAA oder CNAME)? Dann sag es dem Agenten, bevor du etwas löschst. Hostinger, IONOS und Namecheap raten, widersprüchliche alte Einträge für denselben Namen zu entfernen (Quellen siehe Teil C).
 
@@ -229,7 +241,7 @@ Oft geht es viel schneller. Mach in der Zwischenzeit etwas anderes.
 > **Agent:** Prüfe nach 10 Minuten zum ersten Mal, danach alle 15 bis 30 Minuten:
 >
 > - `dig +short A angebot.deine-firma.de` → muss **genau** die Server-IP liefern, nichts anderes.
-> - `dig +short AAAA angebot.deine-firma.de` → sollte **leer** sein. Steht dort eine IPv6-Adresse, die nicht zum Server gehört: siehe „Häufige Probleme“.
+> - `dig +short AAAA angebot.deine-firma.de` → muss **genau** die IPv6 des Servers liefern (oder leer sein, wenn der Nutzer keinen AAAA-Eintrag angelegt hat). Steht dort eine andere IPv6-Adresse: siehe „Häufige Probleme“. `hostinger.py status` prüft beides.
 > - Zum Gegencheck bei einem öffentlichen DNS-Server: `dig +short A angebot.deine-firma.de @1.1.1.1` und `@8.8.8.8`.
 > - Vergleich mit dem Ist-Zustand aus Schritt 1: A-Record der Hauptdomain, `www` und MX müssen unverändert sein.
 >
@@ -248,7 +260,7 @@ Oft geht es viel schneller. Mach in der Zwischenzeit etwas anderes.
 | Ich habe `angebot.deine-firma.de` ins Namensfeld getippt. | Ändern auf nur `angebot`. Die Hilfeseiten von Hostinger, IONOS und GoDaddy verlangen ausdrücklich nur das Präfix. Ob ein Anbieter die volle Eingabe still korrigiert, ist *ungeprüft*; der Agent sieht bei der Prüfung, ob der Name stimmt. |
 | Nach einer Stunde liefert die Prüfung noch die alte oder keine Adresse. | Bei Hostinger, STRATO und united-domains bis zu 24 Stunden warten, bei GoDaddy bis zu 48 Stunden. Vorher im Anbieter nachsehen, ob der Eintrag wirklich gespeichert ist (er muss in der Liste stehen). |
 | Die Prüfung liefert zwei verschiedene IP-Adressen. | Es gibt einen zweiten, alten A-Record für `angebot`. Den alten löschen, den neuen behalten. IONOS beschreibt genau dieses Problem (wechselnde Antworten). |
-| Die IP stimmt, aber das Zertifikat (HTTPS) klappt nicht. | 1. Der Agent prüft `dig AAAA angebot.deine-firma.de`. Steht dort eine IPv6-Adresse, die nicht zum Server gehört, diesen AAAA-Eintrag löschen. Grund: Let's Encrypt (die Stelle, die das Zertifikat ausstellt) versucht es zuerst über IPv6 ([Let's Encrypt: IPv6 Support](https://letsencrypt.org/docs/ipv6-support/)). 2. Bei Cloudflare: Wolke grau? 3. Bei Hostinger: Hinweis aus der Hilfe beachten, dass widersprüchliche A- und AAAA-Einträge entfernt werden sollen. |
+| Die IP stimmt, aber das Zertifikat (HTTPS) klappt nicht. | 1. Der Agent prüft `dig AAAA angebot.deine-firma.de`. Steht dort eine IPv6-Adresse, die nicht zum Server gehört, diesen AAAA-Eintrag auf die IPv6 des Servers ändern (oder löschen). Grund: Let's Encrypt (die Stelle, die das Zertifikat ausstellt) versucht es zuerst über IPv6 ([Let's Encrypt: IPv6 Support](https://letsencrypt.org/docs/ipv6-support/)). 2. Bei Cloudflare: Wolke grau? 3. Bei Hostinger: Hinweis aus der Hilfe beachten, dass widersprüchliche A- und AAAA-Einträge entfernt werden sollen. |
 | Bei Cloudflare: Browser meldet „Zu viele Weiterleitungen“ (ERR_TOO_MANY_REDIRECTS). | Die Wolke ist orange. Auf grau („DNS only“) stellen. Quelle: Cloudflare-Seite zu ERR_TOO_MANY_REDIRECTS. |
 | Nach dem Speichern ist meine Hauptwebsite oder E-Mail gestört. | Sofort dem Agenten sagen. Er vergleicht mit dem Ist-Zustand aus Schritt 1. Bei united-domains gibt es den Link **auf Standard setzen** (siehe dort). Im Zweifel den Support des Anbieters anrufen und sagen: „Ich habe einen A-Record für die Subdomain angebot angelegt, seitdem ist X gestört.“ |
 | GoDaddy fragt nach einem Code. | Das ist die Zusatzprüfung bei „Domain Protection“. Den Code aus SMS, App oder E-Mail selbst eintippen. Nie dem Agenten geben. |
