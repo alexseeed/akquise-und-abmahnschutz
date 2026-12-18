@@ -96,6 +96,7 @@ PRIVAT.addAddress('::', 'ipv6');
 PRIVAT.addAddress('::1', 'ipv6');
 PRIVAT.addSubnet('fc00::', 7, 'ipv6');
 PRIVAT.addSubnet('fe80::', 10, 'ipv6');
+// shortcut: NAT64 (64:ff9b::/96) nicht gesperrt, ergänzen, falls ein VPS NAT64 nutzt
 
 export function privateAdresse(ip) {
   const version = net.isIP(ip);

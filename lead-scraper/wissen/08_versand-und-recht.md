@@ -43,10 +43,13 @@
 
 ## Nutzungsbedingungen der Datenquellen
 
-- **Google Maps:** über einen Drittanbieter (Skael). Es gelten dessen Bedingungen und die von Google.
-- **Amazon:** über einen Drittanbieter (Oxylabs), nicht über ein eigenes Amazon-Konto. Es gelten dessen Bedingungen und die von Amazon. Kontaktdaten der Verkäufer kommen von Bright Data (`04_pfad-amazon.md`).
-- **Handelsregister und Wirtschaftsdatenbanken:** Abruf für Recherche üblich; massenhafte automatisierte Abrufe je nach Anbieter untersagt.
-- **Jobbörsen, LinkedIn, Xing** (künftige Pfade): Scraping meist ausdrücklich untersagt.
+Der Scraper holt die Daten über Datendienste, für die du ein eigenes Konto hast. Für die Nutzung gelten die Bedingungen dieser Dienste und der jeweiligen Plattform.
+
+- **Google Maps, Websites und Impressen:** über Skael. Es gelten die Bedingungen von Skael und Google.
+- **Amazon:** über Oxylabs, Kontaktdaten der Verkäufer über Bright Data. Ein Amazon-Konto braucht der Pfad nicht. Es gelten die Bedingungen von Oxylabs, Bright Data und Amazon (`04_pfad-amazon.md`).
+- **Stellenanzeigen (Indeed, Stepstone, Arbeitsagentur, Kununu):** über Skael. Es gelten die Bedingungen von Skael und der Portale (`18_pfad-stellensuche.md`).
+- **Handelsregister und Wirtschaftsdatenbanken:** Es gelten die Bedingungen des jeweiligen Anbieters.
+- **LinkedIn, Xing:** kein Pfad im Paket.
 
 ## Vor dem ersten Versand – Checkliste
 

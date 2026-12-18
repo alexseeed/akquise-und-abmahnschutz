@@ -120,7 +120,7 @@ Wie für alle Pfade (`07_lead-ausgabe-und-spalten.md`): „Guten Tag Herr/Frau N
 
 ## Daten und Versand
 
-- **Amazon-Nutzungsbedingungen:** Die Seiten werden über einen Scraping-Dienst (Oxylabs) abgerufen, nicht über ein eigenes Amazon-Konto. Es gibt daher keine Kontosperre. Die Nutzung muss trotzdem mit den Bedingungen von Amazon und der Dienste vereinbar sein.
+- **Datenquellen und Bedingungen:** Die Seiten von amazon.de ruft der Datendienst Oxylabs ab, mit deinem eigenen Oxylabs-Konto. Fehlende Kontaktdaten der Verkäufer kommen von Bright Data. Ein Amazon-Konto braucht der Pfad nicht. Es gelten die Bedingungen von Oxylabs, Bright Data und Amazon.
 - **Datenschutz:** Namen von Geschäftsführung und Einzelunternehmern sind personenbezogene Daten. Bei Ansprache gilt die Informationspflicht nach Art. 14 DSGVO (`08_versand-und-recht.md`). Lead-Daten liegen in `pfade/amazon/arbeit/`. Den Ordner nie weitergeben.
 - **Versand:** persönlich, mit klarem Absender, Abmeldeweg und Datenschutzhinweis (`08_versand-und-recht.md`).
 - **Sperrliste:** Abgeglichen werden E-Mail-Domain (auch die einer als ungültig aussortierten Adresse), Website und Impressum-URL. Verkäufer ohne all das lassen sich nicht abgleichen, das dem Nutzer sagen.
