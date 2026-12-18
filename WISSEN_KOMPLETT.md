@@ -552,7 +552,7 @@ Wie für alle Pfade (`07_lead-ausgabe-und-spalten.md`): „Guten Tag Herr/Frau N
 
 ## Daten und Versand
 
-- **Amazon-Nutzungsbedingungen:** Die Seiten werden über einen Scraping-Dienst (Oxylabs) abgerufen, nicht über ein eigenes Amazon-Konto. Es gibt daher keine Kontosperre. Die Nutzung muss trotzdem mit den Bedingungen von Amazon und der Dienste vereinbar sein.
+- **Datenquellen und Bedingungen:** Die Seiten von amazon.de ruft der Datendienst Oxylabs ab, mit deinem eigenen Oxylabs-Konto. Fehlende Kontaktdaten der Verkäufer kommen von Bright Data. Ein Amazon-Konto braucht der Pfad nicht. Es gelten die Bedingungen von Oxylabs, Bright Data und Amazon.
 - **Datenschutz:** Namen von Geschäftsführung und Einzelunternehmern sind personenbezogene Daten. Bei Ansprache gilt die Informationspflicht nach Art. 14 DSGVO (`08_versand-und-recht.md`). Lead-Daten liegen in `pfade/amazon/arbeit/`. Den Ordner nie weitergeben.
 - **Versand:** persönlich, mit klarem Absender, Abmeldeweg und Datenschutzhinweis (`08_versand-und-recht.md`).
 - **Sperrliste:** Abgeglichen werden E-Mail-Domain (auch die einer als ungültig aussortierten Adresse), Website und Impressum-URL. Verkäufer ohne all das lassen sich nicht abgleichen, das dem Nutzer sagen.
@@ -1134,10 +1134,13 @@ Beim Amazon-Pfad stellt `pfade/amazon/standardformat.mjs` diese Felder nach vorn
 
 ## Nutzungsbedingungen der Datenquellen
 
-- **Google Maps:** über einen Drittanbieter (Skael). Es gelten dessen Bedingungen und die von Google.
-- **Amazon:** über einen Drittanbieter (Oxylabs), nicht über ein eigenes Amazon-Konto. Es gelten dessen Bedingungen und die von Amazon. Kontaktdaten der Verkäufer kommen von Bright Data (`04_pfad-amazon.md`).
-- **Handelsregister und Wirtschaftsdatenbanken:** Abruf für Recherche üblich; massenhafte automatisierte Abrufe je nach Anbieter untersagt.
-- **Jobbörsen, LinkedIn, Xing** (künftige Pfade): Scraping meist ausdrücklich untersagt.
+Der Scraper holt die Daten über Datendienste, für die du ein eigenes Konto hast. Für die Nutzung gelten die Bedingungen dieser Dienste und der jeweiligen Plattform.
+
+- **Google Maps, Websites und Impressen:** über Skael. Es gelten die Bedingungen von Skael und Google.
+- **Amazon:** über Oxylabs, Kontaktdaten der Verkäufer über Bright Data. Ein Amazon-Konto braucht der Pfad nicht. Es gelten die Bedingungen von Oxylabs, Bright Data und Amazon (`04_pfad-amazon.md`).
+- **Stellenanzeigen (Indeed, Stepstone, Arbeitsagentur, Kununu):** über Skael. Es gelten die Bedingungen von Skael und der Portale (`18_pfad-stellensuche.md`).
+- **Handelsregister und Wirtschaftsdatenbanken:** Es gelten die Bedingungen des jeweiligen Anbieters.
+- **LinkedIn, Xing:** kein Pfad im Paket.
 
 ## Vor dem ersten Versand – Checkliste
 
